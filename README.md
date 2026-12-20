@@ -42,7 +42,7 @@ cd frontend && npm test                        # Angular unit tests (Vitest)
 
 ## Layout
 - `backend/`: Python (uv). Clean architecture: `core/` (domain, commands/queries, `AppResult`), `infra/` (Mongo, Open-Meteo, Gemini, settings), `web/` (Deep Agent + tools, FastAPI custom routes, static UI)
-- `frontend/`: Angular 22 (standalone, zoneless, signals). `AgentChatService` wraps `@langchain/langgraph-sdk`
+- `frontend/`: Angular 22 (standalone, zoneless, signals). `AgentChatService` wraps `@langchain/langgraph-sdk`; assistant replies render as markdown via `MarkdownPipe` (`marked`, sanitized by Angular)
 - `scripts/`: UI build scripts
 - `Dockerfile`, `docker-compose.yml`: single app image (Angular build + Python backend) plus MongoDB
 

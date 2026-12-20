@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inje
 import { FormsModule } from '@angular/forms';
 
 import { AgentChatService, MAX_MESSAGE_LENGTH } from '../../core/agent/agent-chat.service';
+import { MarkdownPipe } from './markdown.pipe';
 
 const TOOL_LABELS: Record<string, string> = {
   add_household_todo: 'Adding to your todo list…',
@@ -12,7 +13,7 @@ const TOOL_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-chat-panel',
-  imports: [FormsModule],
+  imports: [FormsModule, MarkdownPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel chat" aria-label="Chat with CasaBot">
@@ -27,7 +28,11 @@ const TOOL_LABELS: Record<string, string> = {
         @for (m of chat.messages(); track m.id) {
           <li class="bubble" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
             <span class="sr-only">{{ m.role === 'user' ? 'You' : 'CasaBot' }}:</span>
-            {{ m.content }}
+            @if (m.role === 'assistant') {
+              <div class="md" [innerHTML]="m.content | markdown"></div>
+            } @else {
+              {{ m.content }}
+            }
           </li>
         } @empty {
           <li class="empty">
