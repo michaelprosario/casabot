@@ -1,0 +1,42 @@
+[project]
+name = "casabot"
+version = "0.1.0"
+description = "CasaBot home assistant backend (Deep Agent + todos + weather)"
+authors = [
+    { name = "Michael Rosario", email = "michael.p.rosario@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "deepagents>=0.7.53",
+    "fastapi>=0.168.3",
+    "httpx>=0.29.0",
+    "langchain>=1.7.0",
+    "langchain-google-genai>=4.6.0",
+    "langgraph>=1.3.5",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pymongo>=4.20.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "langgraph-cli[inmem]>=0.5.2",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["integration: needs external services (MongoDB); run with -m integration"]
+addopts = "-m 'not integration'"
+
+[tool.ruff]
+line-length = 110

@@ -1,0 +1,14 @@
+12/19/2026
+- think about the following requirements
+    - I need a lang chain deep agent to cover common home tasks
+        - for our mvp implementation, we want the following features
+            - deep agent can carry on a helpful conversation
+            - agent can add todo times onto a internal todo list
+            - agent can answer questions about the weather today
+
+    - Draft solid pattern for angular front-end to interact with lang chain deep agent using common langgraph api patterns
+    - Draft backend
+    - Draft angular front-end
+        - Include a small UX to manage todo list items(add, delete, open, list)
+
+Document tech spec called startMvp.md

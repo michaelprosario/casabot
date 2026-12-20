@@ -1,0 +1,6 @@
+{
+  "/threads": { "target": "http://localhost:2024", "secure": false },
+  "/runs": { "target": "http://localhost:2024", "secure": false },
+  "/assistants": { "target": "http://localhost:2024", "secure": false },
+  "/todos": { "target": "http://localhost:2024", "secure": false }
+}

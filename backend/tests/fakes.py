@@ -1,0 +1,64 @@
+from dataclasses import replace
+from datetime import UTC, date, datetime
+from itertools import count
+
+from casabot.core.todos.entities import Todo, TodoStatus
+from casabot.core.weather.entities import DailyWeather
+from casabot.core.weather.ports import WeatherUnavailableError
+
+
+class FixedClock:
+    def __init__(self, now: datetime = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)):
+        self.current = now
+
+    def now(self) -> datetime:
+        return self.current
+
+
+def sequential_ids():
+    counter = count(1)
+    return lambda: f"id-{next(counter)}"
+
+
+class FakeTodoRepository:
+    def __init__(self):
+        self.items: dict[str, Todo] = {}
+
+    async def add(self, todo: Todo) -> Todo:
+        self.items[todo.id] = todo
+        return todo
+
+    async def get(self, household_id: str, todo_id: str) -> Todo | None:
+        todo = self.items.get(todo_id)
+        return todo if todo and todo.household_id == household_id else None
+
+    async def list(self, household_id: str, status: TodoStatus | None) -> list[Todo]:
+        todos = [t for t in self.items.values()
+                 if t.household_id == household_id and (status is None or t.status == status)]
+        return sorted(todos, key=lambda t: t.created_at, reverse=True)
+
+    async def update(self, todo: Todo) -> Todo:
+        self.items[todo.id] = replace(todo)
+        return todo
+
+    async def delete(self, household_id: str, todo_id: str) -> bool:
+        if await self.get(household_id, todo_id) is None:
+            return False
+        del self.items[todo_id]
+        return True
+
+
+class FakeWeatherProvider:
+    def __init__(self, known: dict[str, str] | None = None, unavailable: bool = False):
+        self.known = known if known is not None else {"austin, tx": "Austin, Texas, US"}
+        self.unavailable = unavailable
+        self.calls: list[tuple[str, date, str]] = []
+
+    async def get_daily(self, location: str, day: date, units: str) -> DailyWeather | None:
+        self.calls.append((location, day, units))
+        if self.unavailable:
+            raise WeatherUnavailableError("ConnectTimeout")
+        name = self.known.get(location.lower())
+        if name is None:
+            return None
+        return DailyWeather(name, day, "Light rain", 61.0, 66.0, 50.0, 80, 12.0, units)

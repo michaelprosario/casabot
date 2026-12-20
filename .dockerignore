@@ -1,0 +1,10 @@
+**/node_modules
+**/.angular
+frontend/dist
+backend/.venv
+backend/static
+backend/.langgraph_api
+**/__pycache__
+**/.pytest_cache
+.env
+.git

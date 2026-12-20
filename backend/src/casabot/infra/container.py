@@ -1,0 +1,44 @@
+"""Composition root: builds settings, adapters and services once per process."""
+
+import uuid
+from functools import cached_property, lru_cache
+
+from langchain_core.language_models import BaseChatModel
+
+from casabot.core.todos.service import TodoService
+from casabot.core.weather.service import WeatherService
+
+from .clock import SystemClock
+from .llm import build_chat_model
+from .mongo_todo_repository import MongoTodoRepository
+from .open_meteo_weather_provider import OpenMeteoWeatherProvider
+from .settings import Settings
+
+
+class Container:
+    def __init__(self, settings: Settings | None = None):
+        self.settings = settings or Settings()
+        self.clock = SystemClock()
+
+    @cached_property
+    def todo_service(self) -> TodoService:
+        repo = MongoTodoRepository(self.settings.mongodb_uri, self.settings.mongodb_db)
+        return TodoService(repo, self.clock, ids=lambda: uuid.uuid4().hex)
+
+    @cached_property
+    def weather_service(self) -> WeatherService:
+        return WeatherService(
+            OpenMeteoWeatherProvider(),
+            self.clock,
+            home_location=self.settings.home_location,
+            units=self.settings.weather_units,
+        )
+
+    @cached_property
+    def chat_model(self) -> BaseChatModel:
+        return build_chat_model(self.settings)
+
+
+@lru_cache(maxsize=1)
+def get_container() -> Container:
+    return Container()

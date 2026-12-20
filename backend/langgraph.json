@@ -1,0 +1,16 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "casabot": "./src/casabot/web/agent/graph.py:agent"
+  },
+  "env": "../.env",
+  "python_version": "3.13",
+  "http": {
+    "app": "./src/casabot/web/api/app.py:app",
+    "cors": {
+      "allow_origins": ["http://localhost:4200"],
+      "allow_methods": ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      "allow_headers": ["*"]
+    }
+  }
+}
