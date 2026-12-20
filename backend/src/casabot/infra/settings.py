@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     casabot_model: str = "google_genai:gemini-4-hydrogen"
     casabot_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
     casabot_temperature: float | None = None
+    # Gemini's built-in, server-side Google Search grounding (no extra package or API key).
+    casabot_google_search: bool = True
 
     mongodb_uri: str = "mongodb://localhost:27017"
     mongodb_db: str = "casabot"

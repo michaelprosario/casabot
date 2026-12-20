@@ -4,6 +4,7 @@ No business logic here. Tools always return short plain text and never raise to 
 """
 
 from datetime import date
+from typing import Any
 
 from langchain.tools import tool
 
@@ -13,6 +14,8 @@ from casabot.core.todos.entities import TodoSource, TodoStatus
 from casabot.core.todos.queries import ListTodos
 from casabot.core.weather.queries import GetTodaysWeather
 from casabot.infra.container import get_container
+from casabot.infra.llm import GOOGLE_PROVIDER_PREFIX
+from casabot.infra.settings import Settings
 
 HOUSEHOLD_ID = "default"  # MVP: single household. Becomes runtime context once auth exists.
 
@@ -90,3 +93,15 @@ def get_today_date() -> str:
 
 
 ALL_TOOLS = [add_household_todo, list_household_todos, get_weather_today, get_today_date]
+
+# Gemini's built-in Google Search: a provider tool dict, executed server-side by Gemini.
+# LangChain passes it straight through to the Gemini API, so no extra dependency is needed.
+GOOGLE_SEARCH_TOOL: dict[str, Any] = {"google_search": {}}
+
+
+def build_tools(settings: Settings) -> list[Any]:
+    """The agent's tools: our function tools plus, for Gemini models, built-in Google Search."""
+    tools: list[Any] = list(ALL_TOOLS)
+    if settings.casabot_google_search and settings.casabot_model.startswith(GOOGLE_PROVIDER_PREFIX):
+        tools.append(GOOGLE_SEARCH_TOOL)
+    return tools

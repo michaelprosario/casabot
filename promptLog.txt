@@ -12,3 +12,6 @@
         - Include a small UX to manage todo list items(add, delete, open, list)
 
 Document tech spec called startMvp.md
+===
+
+Update backend so that the agent can have google search as a tool.  We are using Gemini.  There should be a way to do this without an extra dependency

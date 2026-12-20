@@ -4,12 +4,12 @@ from deepagents import create_deep_agent
 
 from casabot.infra.container import get_container
 from casabot.web.agent.prompts import SYSTEM_PROMPT
-from casabot.web.agent.tools import ALL_TOOLS
+from casabot.web.agent.tools import build_tools
 
 # No checkpointer/store here: the Agent Server (langgraph dev / standalone) provides persistence.
 agent = create_deep_agent(
     model=get_container().chat_model,
-    tools=ALL_TOOLS,
+    tools=build_tools(get_container().settings),
     system_prompt=SYSTEM_PROMPT,
     name="casabot",
 )

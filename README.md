@@ -6,6 +6,7 @@ CasaBot is a home assistant: a LangChain **Deep Agent** (Python, Gemini) with an
 - Have a helpful conversation (replies stream, and the conversation survives a reload)
 - Add items to the household todo list from chat
 - Answer questions about today's weather (Open-Meteo)
+- Look things up on the web with Gemini's built-in Google Search (no extra API key; set `CASABOT_GOOGLE_SEARCH=false` to turn it off)
 - Manage todos in the UI: list, add, open (details and done/open toggle), delete
 
 ## Quick start (Docker)
