@@ -48,6 +48,7 @@ cd frontend && npm test                        # Angular unit tests (Vitest)
 
 ## Docs
 - [startMvp.md](startMvp.md): MVP tech spec (architecture, backend, frontend ↔ agent pattern, Angular UI, static hosting, containers, implementation notes)
+- [docs/agentFrameTechSpec.md](docs/agentFrameTechSpec.md): agentFrame tech spec (Angular frame viewer for agent output over WebSocket or pasted JSON, plus a Node mock server). Draft, not yet built. Requirements: [docs/agentFrame.md](docs/agentFrame.md)
 - [agents.md](agents.md): architecture rules, tech stack and standards
 
 ## Dev tooling
