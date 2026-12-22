@@ -31,7 +31,11 @@
           <h2>{{ frame.block.title }}</h2>
           <span class="meta">{{ frame.block.createdAt | date: 'mediumTime' }} · {{ frame.block.type }}</span>
           @if (frame.block.type === 'markdown' && store.speechSupported) {
-            <button type="button" (click)="store.replay()" title="Read aloud again">↻ Replay</button>
+            @if (store.speaking()) {
+              <button type="button" (click)="store.stopSpeech()" title="Stop reading aloud (Esc)">■ Stop</button>
+            } @else {
+              <button type="button" (click)="store.replay()" title="Read aloud again">↻ Replay</button>
+            }
           }
         </div>
         <section class="frame-body">

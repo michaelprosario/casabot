@@ -62,6 +62,7 @@ export class App {
       case ' ': this.store.togglePause(); break;
       case 'r': case 'R': this.store.replay(); break;
       case 'm': case 'M': this.store.toggleMute(); break;
+      case 'Escape': case 's': case 'S': this.store.stopSpeech(); break;
       default: return;
     }
     e.preventDefault();

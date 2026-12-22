@@ -91,6 +91,11 @@ export class FrameStore {
     if (this.settings.muted()) this.speech.stop();
   }
 
+  /** Stops any text-to-speech playback in progress. */
+  stopSpeech(): void {
+    this.speech.stop();
+  }
+
   togglePause(): void {
     const s = this.speech as typeof this.speech & { paused?: () => boolean };
     if (s.paused?.()) this.speech.resume();
@@ -148,7 +153,7 @@ export class FrameStore {
       this.speech.stop();
       return;
     }
-    const chunks = toSpeechText(b.title ? `# ${b.title}\n\n${b.text}` : b.text);
+    const chunks = toSpeechText(b.text);
     this.speech.speak(chunks, { voiceURI: this.settings.voiceURI(), rate: this.settings.rate() });
   }
 

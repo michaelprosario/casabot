@@ -37,3 +37,7 @@ When
 Then
 - The system should speak the answer
 - The system should not speak the quest
+
+===
+
+In the agent frame, we need a way to stop text to speech play back if it's playing

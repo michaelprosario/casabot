@@ -161,7 +161,7 @@ Unknown extra fields are ignored (forward compatible). Strings are trimmed; `tit
 
 | `type` | Required | Optional | Rendering |
 |---|---|---|---|
-| `markdown` | `text` | `speak` (bool, default `true`) | Formatted HTML; spoken on arrival unless `speak: false`. |
+| `markdown` | `text` | `speak` (bool, default `true`) | Formatted HTML; the body is spoken on arrival unless `speak: false`. An optional title is display-only. |
 | `image` | `url` | `alt`, `caption` | `<img>` fit to the frame, `loading="lazy"`, caption below. Broken images show a placeholder with the URL. |
 | `video` (`youtube`, `vimeo`) | `url` | `start` (seconds) | YouTube / Vimeo → privacy-friendly `<iframe>` embed. `.mp4` / `.webm` / `.ogg` → `<video controls>`. Anything else → "Open video" link card. |
 | `audio` | `url` | `artist` | `<audio controls preload="metadata">` with title / artist. |

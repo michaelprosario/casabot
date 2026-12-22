@@ -19,7 +19,7 @@ That's enough to build from. Here's what I took away from your answers:
 
 **Block types for v1**
 
-- `markdown`: shown as formatted text and read aloud automatically
+- `markdown`: shown as formatted text and read aloud automatically; an optional title is displayed as a heading but only the body text is spoken
 - `image`
 - `youtube`, plus other video hosts like Vimeo
 - `audio`: a plain audio file

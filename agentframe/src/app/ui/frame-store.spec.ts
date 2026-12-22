@@ -66,6 +66,29 @@ describe('FrameStore', () => {
     expect(speech.spoken).toEqual([['Second.']]);
   });
 
+  it('speaks the answer body without speaking the question title', () => {
+    const { store, source, speech } = setup();
+    store.start();
+    source.push({
+      id: 'answer',
+      type: 'markdown',
+      title: 'What is the weather today?',
+      text: 'It will be sunny this afternoon.',
+    });
+
+    expect(store.current()?.block.title).toBe('What is the weather today?');
+    expect(speech.spoken).toEqual([['It will be sunny this afternoon.']]);
+  });
+
+  it('stops speech playback on request', () => {
+    const { store, source, speech } = setup();
+    store.start();
+    source.push({ id: 'a', type: 'markdown', text: 'One.' });
+    const before = speech.stops;
+    store.stopSpeech();
+    expect(speech.stops).toBe(before + 1);
+  });
+
   it('speaks shown markdown, badges frames while browsing history, and stops on navigation', () => {
     const { store, source, speech } = setup();
     store.start();
