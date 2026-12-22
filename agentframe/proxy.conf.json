@@ -1,0 +1,9 @@
+{
+  "/frames": {
+    "target": "http://localhost:2024",
+    "ws": true,
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "info"
+  }
+}

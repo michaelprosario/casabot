@@ -4,10 +4,11 @@ No business logic here. Tools always return short plain text and never raise to 
 """
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from langchain.tools import tool
 
+from casabot.core.frames.commands import ShowFrame
 from casabot.core.results import AppResult
 from casabot.core.todos.commands import AddTodo
 from casabot.core.todos.entities import TodoSource, TodoStatus
@@ -92,7 +93,44 @@ def get_today_date() -> str:
     return f"Today is {now:%A}, {now.date().isoformat()}."
 
 
-ALL_TOOLS = [add_household_todo, list_household_todos, get_weather_today, get_today_date]
+@tool
+async def show_frame(
+    type: Literal["markdown", "image", "video", "audio", "podcast"],
+    title: str | None = None,
+    text: str | None = None,
+    url: str | None = None,
+    caption: str | None = None,
+    alt: str | None = None,
+    start: int | None = None,
+    artist: str | None = None,
+    show: str | None = None,
+    description: str | None = None,
+    speak: bool | None = None,
+) -> str:
+    """Show ONE frame on the family's agentFrame screen (the TV/tablet viewer). Markdown is read aloud.
+
+    Args:
+        type: "markdown" (needs text), or "image", "video", "audio", "podcast" (need url).
+        title: Optional heading for the frame.
+        text: Markdown body, for type "markdown".
+        url: Absolute http(s) URL of the image, video (YouTube, Vimeo, .mp4), audio file or podcast episode.
+        caption: Optional image caption.
+        alt: Optional image description for screen readers.
+        start: Optional video start time in seconds.
+        artist: Optional audio artist.
+        show: Optional podcast show name.
+        description: Optional podcast episode description (markdown).
+        speak: For markdown, false to show the text without reading it aloud.
+    """
+    block = {k: v for k, v in {
+        "type": type, "title": title, "text": text, "url": url, "caption": caption, "alt": alt,
+        "start": start, "artist": artist, "show": show, "description": description, "speak": speak,
+    }.items() if v is not None}
+    result = await get_container().frame_service.show(ShowFrame(block))
+    return result.message if result.success else _errors(result)
+
+
+ALL_TOOLS = [add_household_todo, list_household_todos, get_weather_today, get_today_date, show_frame]
 
 # Gemini's built-in Google Search: a provider tool dict, executed server-side by Gemini.
 # LangChain passes it straight through to the Gemini API, so no extra dependency is needed.

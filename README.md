@@ -8,6 +8,24 @@ CasaBot is a home assistant: a LangChain **Deep Agent** (Python, Gemini) with an
 - Answer questions about today's weather (Open-Meteo)
 - Look things up on the web with Gemini's built-in Google Search (no extra API key; set `CASABOT_GOOGLE_SEARCH=false` to turn it off)
 - Manage todos in the UI: list, add, open (details and done/open toggle), delete
+- Show the agent's output on agentFrame viewers over a WebSocket: every final reply becomes a markdown frame (read aloud; turn off with `FRAMES_MIRROR_REPLIES=false`), the `show_frame` tool adds images, video, audio and podcasts, and any script can push frames
+
+## agentFrame WebSocket
+
+The backend broadcasts [agentFrame blocks](docs/agentFrameTechSpec.md#5-message-contract) to every connected viewer:
+
+| Route | Purpose |
+|---|---|
+| `ws://localhost:2024/frames` | Viewers connect here. Server → viewer only, one JSON block per text message, nothing replayed on connect. Browser origins must match `FRAMES_ALLOWED_ORIGIN_REGEX` (default: any localhost port and `*.app.github.dev` Codespaces ports) or be listed in `FRAMES_ALLOWED_ORIGINS`. |
+| `POST /frames` | Body = one block or an array. Validated (whole array rejected with `422` if any block is invalid), `id`/`createdAt` filled in, then broadcast. Returns `202 { ids, clients, message }`. |
+| `GET /frames/health` | `{ "clients": n }` |
+
+```bash
+curl -X POST localhost:2024/frames -H 'content-type: application/json' \
+  -d '{"type":"markdown","title":"Hi","text":"Hello from **curl**"}'
+```
+
+Run the viewer with `cd agentframe && npm ci && npm start` and open http://localhost:4300 (in Codespaces, the forwarded 4300 URL). `ng serve` proxies `/frames` to the backend on :2024 (`agentframe/proxy.conf.json`), so the page connects to its own origin; this also works behind Codespaces port forwarding. Click **Start session**, then push frames. `?ws=<url>` overrides the socket URL. The hub lives in the server process, so it works with `langgraph dev` and the single-container setup; with several server workers, viewers and pushes must reach the same process.
 
 ## Quick start (Docker)
 
@@ -34,20 +52,21 @@ cd frontend && npm ci && npm start                           # UI with hot reloa
 ## Tests
 
 ```bash
-cd backend && uv run pytest                    # unit tests (Core, API, static hosting, weather parsing)
+cd backend && uv run pytest                    # unit tests (Core, API incl. /frames WebSocket, static hosting, weather parsing)
 cd backend && uv run pytest -m integration     # MongoDB repository (needs Mongo on :27017)
 cd backend && uv run python scripts/smoke_agent.py   # end-to-end agent checks (needs a running server + GOOGLE_API_KEY)
 cd frontend && npm test                        # Angular unit tests (Vitest)
 ```
 
 ## Layout
-- `backend/`: Python (uv). Clean architecture: `core/` (domain, commands/queries, `AppResult`), `infra/` (Mongo, Open-Meteo, Gemini, settings), `web/` (Deep Agent + tools, FastAPI custom routes, static UI)
+- `backend/`: Python (uv). Clean architecture: `core/` (domain, commands/queries, `AppResult`; features `todos`, `weather`, `frames`), `infra/` (Mongo, Open-Meteo, Gemini, WebSocket frame hub, settings), `web/` (Deep Agent + tools, FastAPI custom routes incl. `/frames`, static UI)
 - `frontend/`: Angular 22 (standalone, zoneless, signals). `AgentChatService` wraps `@langchain/langgraph-sdk`; assistant replies render as markdown via `MarkdownPipe` (`marked`, sanitized by Angular)
 - `scripts/`: UI build scripts
 - `Dockerfile`, `docker-compose.yml`: single app image (Angular build + Python backend) plus MongoDB
 
 ## Docs
 - [startMvp.md](startMvp.md): MVP tech spec (architecture, backend, frontend ↔ agent pattern, Angular UI, static hosting, containers, implementation notes)
+- [docs/agentFrameTechSpec.md](docs/agentFrameTechSpec.md): agentFrame tech spec (Angular frame viewer for agent output over WebSocket or pasted JSON, plus a Node mock server). The backend side (§10: `/frames` WebSocket, `POST /frames`, `show_frame` tool) is built. Requirements: [docs/agentFrame.md](docs/agentFrame.md)
 - [agents.md](agents.md): architecture rules, tech stack and standards
 
 ## Dev tooling
