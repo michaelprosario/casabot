@@ -25,4 +25,15 @@ class Settings(BaseSettings):
     home_location: str = "Austin, TX"
     weather_units: Literal["fahrenheit", "celsius"] = "fahrenheit"
 
+    # Send every final agent reply to agentFrame viewers as a markdown frame (read aloud).
+    frames_mirror_replies: bool = True
+
+    # Browser origins allowed to open the /frames WebSocket: an exact list plus a regex.
+    # The default regex allows any localhost port and GitHub Codespaces forwarded ports.
+    # Clients that send no Origin header (scripts, agents) are always allowed.
+    frames_allowed_origins: list[str] = []
+    frames_allowed_origin_regex: str = (
+        r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$|^https://[\w-]+\.app\.github\.dev$"
+    )
+
     static_ui_dir: Path = BACKEND_DIR / "static" / "app"

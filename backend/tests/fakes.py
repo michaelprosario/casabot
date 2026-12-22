@@ -62,3 +62,16 @@ class FakeWeatherProvider:
         if name is None:
             return None
         return DailyWeather(name, day, "Light rain", 61.0, 66.0, 50.0, 80, 12.0, units)
+
+
+class FakeFramePublisher:
+    def __init__(self, clients: int = 1):
+        self.clients = clients
+        self.sent: list[dict] = []
+
+    async def publish(self, message: dict) -> int:
+        self.sent.append(message)
+        return self.clients
+
+    def client_count(self) -> int:
+        return self.clients

@@ -10,7 +10,18 @@ export interface AgentFrameConfig {
   maxFrames: number;
 }
 
-export const DEFAULT_WS_URL = 'ws://localhost:8787/frames';
+/** Used when there is no page location (tests, SSR). */
+export const DEFAULT_WS_URL = 'ws://localhost:2024/frames';
+export const FRAMES_PATH = '/frames';
+
+/**
+ * Same-origin socket: `ng serve` proxies `/frames` to the CasaBot backend (proxy.conf.json), and the
+ * built app is served by the backend itself. Works on localhost and behind Codespaces port forwarding.
+ */
+export function sameOriginWsUrl(loc: Pick<Location, 'protocol' | 'host'> | null): string {
+  if (!loc?.host) return DEFAULT_WS_URL;
+  return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}${FRAMES_PATH}`;
+}
 
 export const AGENT_FRAME_CONFIG = new InjectionToken<AgentFrameConfig>('AGENT_FRAME_CONFIG');
 /** The live source; typed as the concrete class so the UI can show its connection log. */
@@ -35,9 +46,9 @@ export function resolveWsUrl(search: string, fallback: string): string {
 }
 
 export function provideAgentFrameInfra(config: Partial<AgentFrameConfig> = {}): EnvironmentProviders {
-  const search = typeof location !== 'undefined' ? location.search : '';
+  const loc = typeof location !== 'undefined' ? location : null;
   const resolved: AgentFrameConfig = {
-    wsUrl: resolveWsUrl(search, config.wsUrl ?? DEFAULT_WS_URL),
+    wsUrl: resolveWsUrl(loc?.search ?? '', config.wsUrl ?? sameOriginWsUrl(loc)),
     maxFrames: config.maxFrames ?? DEFAULT_MAX_FRAMES,
   };
   return makeEnvironmentProviders([

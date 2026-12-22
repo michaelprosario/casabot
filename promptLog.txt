@@ -15,3 +15,25 @@ Document tech spec called startMvp.md
 ===
 
 Update backend so that the agent can have google search as a tool.  We are using Gemini.  There should be a way to do this without an extra dependency
+
+===
+
+12/20
+- update backend
+    - need to send out web socket messages to address use cases mentioned in docs/agentFrameTechSpec.md
+
+
+12/21
+- For for most prompts, try to answer to requests in two or three sentences. Make tweaks to backend prompts.
+
+===
+
+Given
+- The agent frame is active
+
+When 
+- The system answers a question
+
+Then
+- The system should speak the answer
+- The system should not speak the quest

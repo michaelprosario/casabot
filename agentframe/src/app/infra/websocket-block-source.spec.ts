@@ -124,3 +124,16 @@ describe('WebSocketBlockSource', () => {
     expect(backoffDelay(10, () => 0.5)).toBe(11000);
   });
 });
+
+describe('sameOriginWsUrl', async () => {
+  const { sameOriginWsUrl, DEFAULT_WS_URL } = await import('./providers');
+  it('uses ws for http pages and wss for https pages', () => {
+    expect(sameOriginWsUrl({ protocol: 'http:', host: 'localhost:4300' })).toBe('ws://localhost:4300/frames');
+    expect(sameOriginWsUrl({ protocol: 'https:', host: 'x-4300.app.github.dev' })).toBe(
+      'wss://x-4300.app.github.dev/frames',
+    );
+  });
+  it('falls back without a location', () => {
+    expect(sameOriginWsUrl(null)).toBe(DEFAULT_WS_URL);
+  });
+});

@@ -33,7 +33,7 @@
 - No authentication or remote hosting. The app and mock server bind to `localhost`.
 - No multi-block frames, layouts or slide transitions. One frame = one block.
 - No client → server messages (no "ack", no user replies to the agent).
-- No wiring to the CasaBot Deep Agent yet. §10 sketches how it would plug in.
+- ~~No wiring to the CasaBot Deep Agent yet.~~ The backend side is now built; see §10.
 - No automatic playback of `audio`, `video` or `podcast` frames. Only `markdown` is spoken automatically; media starts when the user presses play.
 
 ---
@@ -416,18 +416,28 @@ curl -X POST localhost:8787/frames -H 'content-type: application/json' \
   -d '{"type":"markdown","text":"Hello from curl"}'
 ```
 
-`ng serve` runs on **:4300** so it can run next to `frontend/` (:4200). No proxy is needed: the browser connects to the socket directly, and the mock server allows the `http://localhost:4300` origin.
+`ng serve` runs on **:4300** so it can run next to `frontend/` (:4200). It proxies `/frames` to the CasaBot backend on :2024 (see §10); to use the mock server instead, open the app with `?ws=ws://localhost:8787/frames`.
 
 ---
 
-## 10. Future integration with CasaBot (out of scope for v1)
+## 10. Integration with CasaBot (backend built)
 
-The contract is transport-agnostic, so the CasaBot backend could later:
+The contract is transport-agnostic. The CasaBot backend now does **both** options this section first sketched, plus automatic reply mirroring:
 
-1. Add a Deep Agent tool `show_frame(block)` whose Infra adapter POSTs to a frame relay (the mock server's `POST /frames` is the prototype), or
-2. Expose its own `/frames` WebSocket custom route from the Agent Server.
+0. **Every final reply becomes a frame** (`web/agent/frame_middleware.py`): a LangChain `after_agent` middleware sends the turn's last assistant message as a `markdown` block, titled with the user's question (max 80 chars). It never fails the run. Setting: `FRAMES_MIRROR_REPLIES` (default `true`). The prompt tells the model not to call `show_frame` just to repeat its answer.
 
-Either way the Angular app only changes its `?ws=` URL. Serving the built app from the Python backend (like `/app/`) can follow the same pattern as `scripts/build-ui.sh`.
+1. **Deep Agent tool `show_frame`** (`web/agent/tools.py`): explicit args (`type`, `title`, `text`, `url`, `caption`, `alt`, `start`, `artist`, `show`, `description`, `speak`), mapped to a block and sent through Core. Returns "Frame shown on N viewers." or "Frame not shown: no frame viewer is connected." so the model can tell the user.
+2. **Its own `/frames` WebSocket** as an Agent Server custom route (`web/api/frames.py`), plus `POST /frames` (relay for scripts, same shape as the mock server's) and `GET /frames/health`.
+
+| Layer | Piece | Role |
+|---|---|---|
+| Core | `core/frames/` | `FrameService.show(ShowFrame)` / `show_many(ShowFrames)` validate blocks against §5 (types + aliases, required fields, http(s)/`data:image` URLs, title/text caps), fill `id` / `createdAt`, publish through the `FramePublisher` port, and return `AppResult`. Arrays are all-or-nothing. |
+| Infra | `WebSocketFrameHub` | Implements `FramePublisher`: keeps the connected sockets, sends each block as one JSON text message, drops viewers whose send fails. Publishes from another event loop/thread (agent runs) are handed to the socket's own loop. |
+| Web | `/frames` routes, `show_frame` tool | Thin adapters. The socket rejects browser origins not in `FRAMES_ALLOWED_ORIGINS` (close code 1008); clients without an `Origin` header are allowed. |
+
+Differences from the mock server: `POST /frames` validates (invalid input → `422` with field errors, nothing sent), and broadcast messages are normalized (trimmed, unknown fields dropped, `id` / `createdAt` filled in).
+
+The Angular app connects to its own origin by default (`ws(s)://<page host>/frames`); `ng serve` proxies `/frames` to the backend on :2024 (`proxy.conf.json`), which also makes it work behind Codespaces port forwarding. `?ws=` still overrides it. The socket's origin check allows any localhost port and `*.app.github.dev` by default (`FRAMES_ALLOWED_ORIGIN_REGEX`), plus `FRAMES_ALLOWED_ORIGINS`. Limitation: the hub is in-process, so it suits `langgraph dev` and the single app container; a multi-worker deployment would need a shared broker (e.g. Redis pub/sub) behind the same `FramePublisher` port. Serving the built app from the Python backend (like `/app/`) can follow the same pattern as `scripts/build-ui.sh`.
 
 ---
 

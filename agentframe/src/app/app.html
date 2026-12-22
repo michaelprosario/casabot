@@ -1,0 +1,109 @@
+@if (!store.started()) {
+  <main class="gate">
+    <div class="gate-card">
+      <h1>agentFrame</h1>
+      <p class="status status-{{ store.connection() }}">● {{ statusLabel() }} <small>{{ store.wsUrl }}</small></p>
+      @if (store.position().total) {
+        <p>{{ store.position().total }} frame(s) waiting</p>
+      }
+      <button type="button" class="primary" (click)="start()">Start session</button>
+      <p class="hint">Starting unlocks sound so text frames can be read aloud.</p>
+    </div>
+  </main>
+} @else {
+  <div class="shell">
+    <header class="topbar">
+      <strong>agentFrame</strong>
+      <span class="status status-{{ store.connection() }}" [title]="store.wsUrl">● {{ statusLabel() }}</span>
+      <span class="spacer"></span>
+      <button type="button" (click)="importOpen.set(true)">Import</button>
+      @if (store.speechSupported) {
+        <button type="button" (click)="store.toggleMute()" [attr.aria-pressed]="store.muted()"
+          [title]="store.muted() ? 'Unmute' : 'Mute'">{{ store.muted() ? '🔇' : '🔊' }}</button>
+      }
+      <button type="button" (click)="diagnosticsOpen.set(!diagnosticsOpen())"
+        [class.warn]="store.rejected().length">⚠ {{ store.rejected().length }}</button>
+    </header>
+
+    <main class="viewer">
+      @if (store.current(); as frame) {
+        <div class="frame-header">
+          <h2>{{ frame.block.title }}</h2>
+          <span class="meta">{{ frame.block.createdAt | date: 'mediumTime' }} · {{ frame.block.type }}</span>
+          @if (frame.block.type === 'markdown' && store.speechSupported) {
+            <button type="button" (click)="store.replay()" title="Read aloud again">↻ Replay</button>
+          }
+        </div>
+        <section class="frame-body">
+          @switch (frame.block.type) {
+            @case ('markdown') { <af-markdown-view [block]="$any(frame.block)" /> }
+            @case ('image') { <af-image-view [block]="$any(frame.block)" /> }
+            @case ('video') { <af-video-view [block]="$any(frame.block)" /> }
+            @case ('audio') { <af-audio-view [block]="$any(frame.block)" /> }
+            @case ('podcast') { <af-podcast-view [block]="$any(frame.block)" /> }
+          }
+        </section>
+      } @else {
+        <div class="empty">
+          <p>Waiting for the agent…</p>
+          <p><small>Listening on {{ store.wsUrl }}. Ask CasaBot to show something, POST to <code>/frames</code>, or use Import.</small></p>
+        </div>
+      }
+    </main>
+
+    <footer class="navbar">
+      <button type="button" (click)="store.prev()" [disabled]="!store.canPrev()">◀ Prev</button>
+      <span class="position">
+        @if (store.position().total) { frame {{ store.position().index + 1 }} of {{ store.position().total }} }
+      </span>
+      <button type="button" (click)="store.next()" [disabled]="!store.canNext()">Next ▶</button>
+      <span aria-live="polite">
+        @if (store.unseenCount()) {
+          <button type="button" class="badge" (click)="store.jumpToLatest()">{{ store.unseenCount() }} new ⤓</button>
+        }
+      </span>
+    </footer>
+
+    @if (importOpen()) {
+      <div class="dialog-backdrop" (click)="importOpen.set(false)">
+        <div class="dialog" role="dialog" aria-label="Import JSON" (click)="$event.stopPropagation()">
+          <h3>Import JSON</h3>
+          <p><small>One block or an array of blocks.</small></p>
+          <textarea rows="10" [value]="importText()" (input)="importText.set($any($event.target).value)"
+            placeholder='{ "type": "markdown", "text": "Hello" }'></textarea>
+          <input type="file" accept=".json,application/json" (change)="onFile($event)" />
+          @if (importMessage()) { <p class="import-msg">{{ importMessage() }}</p> }
+          <div class="dialog-actions">
+            <button type="button" (click)="importOpen.set(false)">Cancel</button>
+            <button type="button" class="primary" (click)="doImport()" [disabled]="!importText().trim()">Import</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (diagnosticsOpen()) {
+      <aside class="drawer">
+        <div class="drawer-head">
+          <h3>Diagnostics</h3>
+          <button type="button" (click)="diagnosticsOpen.set(false)">✕</button>
+        </div>
+        <h4>Connection <small>{{ store.wsUrl }}</small></h4>
+        <ul class="log">
+          @for (e of store.connectionLog(); track $index) {
+            <li>{{ e.at | date: 'mediumTime' }} {{ e.status }} {{ e.detail }}</li>
+          }
+        </ul>
+        <h4>Rejected messages ({{ store.rejected().length }})
+          @if (store.rejected().length) { <button type="button" (click)="store.clearRejected()">Clear</button> }
+        </h4>
+        @for (r of store.rejected(); track $index) {
+          <div class="rejected">
+            <div>{{ r.receivedAt | date: 'mediumTime' }} @if (r.index !== undefined) { · item {{ r.index }} }</div>
+            <ul>@for (err of r.errors; track $index) { <li><b>{{ err.field }}</b>: {{ err.message }}</li> }</ul>
+            <pre>{{ r.raw }}</pre>
+          </div>
+        }
+      </aside>
+    }
+  </div>
+}
