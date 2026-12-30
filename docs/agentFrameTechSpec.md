@@ -34,7 +34,7 @@
 - No multi-block frames, layouts or slide transitions. One frame = one block.
 - No client → server messages (no "ack", no user replies to the agent).
 - ~~No wiring to the CasaBot Deep Agent yet.~~ The backend side is now built; see §10.
-- No automatic playback of `audio`, `video` or `podcast` frames. Only `markdown` is spoken automatically; media starts when the user presses play.
+- No automatic playback of `audio`, `video` or `podcast` frames by default. Only `markdown` is spoken automatically; media starts when the user presses play, except a `video` sent with `autoplay: true`.
 
 ---
 
@@ -163,7 +163,7 @@ Unknown extra fields are ignored (forward compatible). Strings are trimmed; `tit
 |---|---|---|---|
 | `markdown` | `text` | `speak` (bool, default `true`) | Formatted HTML; the body is spoken on arrival unless `speak: false`. An optional title is display-only. |
 | `image` | `url` | `alt`, `caption` | `<img>` fit to the frame, `loading="lazy"`, caption below. Broken images show a placeholder with the URL. |
-| `video` (`youtube`, `vimeo`) | `url` | `start` (seconds) | YouTube / Vimeo → privacy-friendly `<iframe>` embed. `.mp4` / `.webm` / `.ogg` → `<video controls>`. Anything else → "Open video" link card. |
+| `video` (`youtube`, `vimeo`) | `url` | `start` (seconds), `autoplay` (bool, default `false`), `announce` (string) | YouTube / Vimeo → privacy-friendly `<iframe>` embed. `.mp4` / `.webm` / `.ogg` → `<video controls>`. Anything else → "Open video" link card. `announce` is shown above the video. With `autoplay`, the viewer jumps to the frame, reads `announce` aloud, then starts the video (at once when muted, after 6 s at most). |
 | `audio` | `url` | `artist` | `<audio controls preload="metadata">` with title / artist. |
 | `podcast` | `url` | `show`, `episode`, `artworkUrl`, `description` (markdown), `publishedAt` | Episode card: artwork, show, title, description. Direct audio URL → custom player (play/pause, −15 s / +30 s, speed 1×–2×) on an `<audio>` element. Spotify / Apple Podcasts episode URL → their official embed `<iframe>`. Other pages → "Open episode" link card. |
 
@@ -188,7 +188,7 @@ interface BlockBase { id: string; title?: string; createdAt: string }
 export type Block =
   | (BlockBase & { type: 'markdown'; text: string; speak: boolean })
   | (BlockBase & { type: 'image'; url: string; alt?: string; caption?: string })
-  | (BlockBase & { type: 'video'; url: string; start?: number; embed: VideoEmbed })
+  | (BlockBase & { type: 'video'; url: string; start?: number; autoplay?: boolean; announce?: string; embed: VideoEmbed })
   | (BlockBase & { type: 'audio'; url: string; artist?: string })
   | (BlockBase & { type: 'podcast'; url: string; show?: string; episode?: string;
                    artworkUrl?: string; description?: string; publishedAt?: string;
@@ -196,6 +196,7 @@ export type Block =
 
 export type VideoEmbed =
   | { kind: 'youtube'; videoId: string }
+  | { kind: 'youtube-playlist'; playlistId: string }
   | { kind: 'vimeo'; videoId: string }
   | { kind: 'file' }            // play with <video>
   | { kind: 'link' };           // unknown host: link card only
@@ -235,6 +236,7 @@ export function parseBlocks(cmd: ParseBlocksCommand, ids: IdGenerator):
 | Host pattern | Result |
 |---|---|
 | `youtube.com/watch?v=ID`, `youtu.be/ID`, `youtube.com/shorts/ID`, `youtube.com/embed/ID`, `m.youtube.com/…` | `youtube` (ID must match `^[\w-]{11}$`; `t=` / `start=` read into `start` if not given) |
+| `youtube.com/playlist?list=ID` | `youtube-playlist` (ID must match `^[\w-]{12,64}$`; a video URL with `&list=` stays that one `youtube` video) |
 | `vimeo.com/ID`, `player.vimeo.com/video/ID` | `vimeo` (numeric ID) |
 | path ends in `.mp4`, `.webm`, `.ogv`, `.mov` | `file` |
 | `open.spotify.com/episode/ID` | `spotify` (podcast only) |
@@ -244,8 +246,9 @@ export function parseBlocks(cmd: ParseBlocksCommand, ids: IdGenerator):
 
 Embed `src` templates (built in the view, then passed to `bypassSecurityTrustResourceUrl`):
 
-- YouTube: `https://www.youtube-nocookie.com/embed/{id}?start={s}&rel=0`
-- Vimeo: `https://player.vimeo.com/video/{id}?dnt=1#t={s}s`
+- YouTube: `https://www.youtube-nocookie.com/embed/{id}?start={s}&rel=0` (plus `&autoplay=1` for `autoplay`)
+- YouTube playlist: `https://www.youtube-nocookie.com/embed/videoseries?list={id}&rel=0` (plus `&autoplay=1` for `autoplay`)
+- Vimeo: `https://player.vimeo.com/video/{id}?dnt=1#t={s}s` (plus `&autoplay=1` before the `#` for `autoplay`)
 - Spotify: `https://open.spotify.com/embed/episode/{id}`
 - Apple: `https://embed.podcasts.apple.com{path}`
 
@@ -424,10 +427,12 @@ curl -X POST localhost:8787/frames -H 'content-type: application/json' \
 
 The contract is transport-agnostic. The CasaBot backend now does **both** options this section first sketched, plus automatic reply mirroring:
 
-0. **Every final reply becomes a frame** (`web/agent/frame_middleware.py`): a LangChain `after_agent` middleware sends the turn's last assistant message as a `markdown` block, titled with the user's question (max 80 chars). It never fails the run. Setting: `FRAMES_MIRROR_REPLIES` (default `true`). The prompt tells the model not to call `show_frame` just to repeat its answer.
+0. **Every final reply becomes a frame** (`web/agent/frame_middleware.py`): a LangChain `after_agent` middleware sends the turn's last assistant message as a `markdown` block, titled with the user's question (max 80 chars). It never fails the run. Setting: `FRAMES_MIRROR_REPLIES` (default `true`). The prompt tells the model not to call `show_frame` just to repeat its answer. A turn that started playback is not mirrored, because the reply frame would replace the player.
 
 1. **Deep Agent tool `show_frame`** (`web/agent/tools.py`): explicit args (`type`, `title`, `text`, `url`, `caption`, `alt`, `start`, `artist`, `show`, `description`, `speak`), mapped to a block and sent through Core. Returns "Frame shown on N viewers." or "Frame not shown: no frame viewer is connected." so the model can tell the user.
 2. **Its own `/frames` WebSocket** as an Agent Server custom route (`web/api/frames.py`), plus `POST /frames` (relay for scripts, same shape as the mock server's) and `GET /frames/health`.
+3. **Deep Agent tool `play_latest_podcast_episode`**: Core `PodcastService.play_latest` asks the `PodcastDirectory` port for the show's episodes, picks the newest, and sends a `video` block with `autoplay: true` and `announce: "Playing your requested item"`. The adapter, `infra/youtube_podcast_directory.py`, reads the show's podcast playlist (or, without one, search results) from YouTube's public web pages. No API key, but not an official API either: a YouTube page change can break it (page reading lives in `infra/youtube_pages.py`).
+4. **Deep Agent tool `play_music_by_artist`**: Core `MusicService.play_artist` asks the `MusicDirectory` port for playlists of the artist's music and sends the best match as the same kind of autoplaying, announced `video` block, with a `youtube.com/playlist?list=…` URL. The adapter, `infra/youtube_music_directory.py`, searches YouTube playlists for "<artist> greatest hits", keeps those naming the artist, and prefers the artist's own channel.
 
 | Layer | Piece | Role |
 |---|---|---|
@@ -474,9 +479,9 @@ The Angular app connects to its own origin by default (`ws(s)://<page host>/fram
 
 | Item | Notes / proposed answer |
 |---|---|
-| Browser autoplay rules | Covered by the Start session gate. Embedded players still require a click to play; that is acceptable since media doesn't autoplay in v1. |
+| Browser autoplay rules | Covered by the Start session gate. That click also lets `autoplay` videos start with sound. |
 | Speech quality differs by OS/browser | Voice picker + rate setting. If it matters later, swap `BrowserSpeechService` for a cloud TTS adapter behind the same `SpeechService` port. |
 | YouTube embeds blocked for some videos (embedding disabled) | Player shows YouTube's own error; we also render an "Open on YouTube" link under every embed. |
-| Should media frames autoplay when they arrive? | Proposed: no for v1 (§1.2). Easy to add as a per-block `autoplay` flag later. |
+| Should media frames autoplay when they arrive? | Only `video` blocks with `autoplay: true` (used for "play the latest episode of …" and "play music by …"). |
 | Long sessions / memory | Frame cap (500) and media elements are destroyed when off-screen. |
 | Speech when tab is hidden | Chrome may pause `speechSynthesis` in background tabs; acceptable for a local viewer. |

@@ -1,7 +1,11 @@
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from itertools import count
 
+from casabot.core.music.entities import Playlist
+from casabot.core.music.ports import MusicLookupError
+from casabot.core.podcasts.entities import PodcastEpisode
+from casabot.core.podcasts.ports import PodcastLookupError
 from casabot.core.todos.entities import Todo, TodoStatus
 from casabot.core.weather.entities import DailyWeather
 from casabot.core.weather.ports import WeatherUnavailableError
@@ -75,3 +79,34 @@ class FakeFramePublisher:
 
     def client_count(self) -> int:
         return self.clients
+
+
+class FakePodcastDirectory:
+    def __init__(self, episodes: list[PodcastEpisode] | None = None, unavailable: bool = False):
+        self.episodes = episodes or []
+        self.unavailable = unavailable
+
+    async def find_episodes(self, show: str) -> list[PodcastEpisode]:
+        if self.unavailable:
+            raise PodcastLookupError("ConnectTimeout")
+        return self.episodes
+
+
+class FakeMusicDirectory:
+    def __init__(self, playlists: list[Playlist] | None = None, unavailable: bool = False):
+        self.playlists = playlists or []
+        self.unavailable = unavailable
+
+    async def find_playlists(self, artist: str) -> list[Playlist]:
+        if self.unavailable:
+            raise MusicLookupError("ConnectTimeout")
+        return self.playlists
+
+
+def playlist(playlist_id: str) -> Playlist:
+    return Playlist(f"Playlist {playlist_id}", "Sting", f"https://www.youtube.com/playlist?list={playlist_id}")
+
+
+def episode(video_id: str, days: int) -> PodcastEpisode:
+    return PodcastEpisode(f"Episode {video_id}", "NPR Podcasts", f"https://www.youtube.com/watch?v={video_id}",
+                          timedelta(days=days), f"{days}d ago")

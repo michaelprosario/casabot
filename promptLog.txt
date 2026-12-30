@@ -63,3 +63,21 @@ As a user of casaBot, I should be able to play the latest episode of a podcast o
 - agent frame should do the following   
     - system should tell the user "Playing your requested item"
     - start the youtube video automatically
+    - For instance, if I ask casabot to play the latest episode of "wait wait don't tell me", it should help me find the podcast on youtube and play the latest one    
+
+As a user of casaBot, I should be able to play music of an artist on youtube
+- agent frame should do the following   
+    - system should tell the user "Playing your requested item"
+    - start the youtube video automatically
+    - For instance, if I ask casabot to play the music by Sting it should play a music play list related to the artist    
+
+====
+
+Think about this request.
+
+As a user of the frontEnd, the prompt box should have a mic icon to enable me to speak my prompt
+- the system should bring up a ui enabling me to share a small prompt by speaking item
+- system will use speech to text to capture text
+- favor using simple solutions here 
+
+Document tech plan in docs/promptByTalkingTechSpec.md

@@ -7,6 +7,8 @@ CasaBot is a home assistant: a LangChain **Deep Agent** (Python, Gemini) with an
 - Add items to the household todo list from chat
 - Answer questions about today's weather (Open-Meteo)
 - Look things up on the web with Gemini's built-in Google Search (no extra API key; set `CASABOT_GOOGLE_SEARCH=false` to turn it off)
+- Play the latest episode of a podcast from YouTube ("play the latest episode of Wait Wait... Don't Tell Me"): agentFrame says "Playing your requested item" and starts the video. Needs an open agentFrame viewer with its session started; no API key
+- Play an artist's music from YouTube ("play music by Sting"): announced and started the same way, using a playlist of the artist's songs (the artist's own playlist when there is one)
 - Manage todos in the UI: list, add, open (details and done/open toggle), delete
 - Show the agent's output on agentFrame viewers over a WebSocket: every final reply becomes a markdown frame (read aloud; turn off with `FRAMES_MIRROR_REPLIES=false`), the `show_frame` tool adds images, video, audio and podcasts, and any script can push frames
 
@@ -60,7 +62,7 @@ cd agentframe && npm test                      # theme sync check + Angular unit
 ```
 
 ## Layout
-- `backend/`: Python (uv). Clean architecture: `core/` (domain, commands/queries, `AppResult`; features `todos`, `weather`, `frames`), `infra/` (Mongo, Open-Meteo, Gemini, WebSocket frame hub, settings), `web/` (Deep Agent + tools, FastAPI custom routes incl. `/frames`, static UI)
+- `backend/`: Python (uv). Clean architecture: `core/` (domain, commands/queries, `AppResult`; features `todos`, `weather`, `frames`, `podcasts`, `music`), `infra/` (Mongo, Open-Meteo, YouTube podcast and music lookup, Gemini, WebSocket frame hub, settings), `web/` (Deep Agent + tools, FastAPI custom routes incl. `/frames`, static UI)
 - `frontend/`: Angular 22 (standalone, zoneless, signals). `AgentChatService` wraps `@langchain/langgraph-sdk`; assistant replies render as markdown via `MarkdownPipe` (`marked`, sanitized by Angular)
 - `agentframe/`: Angular 22 frame viewer, same look as `frontend/`. Both use Angular Material with a dark gold theme from `src/theme/_casabot-theme.scss`; edit it in `frontend/` and copy it to `agentframe/` (a test fails if they differ)
 - `scripts/`: UI build scripts, theme sync test

@@ -48,6 +48,17 @@ describe('parseBlock', () => {
     expect(parse({ type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ', start: -1 }).ok).toBe(false);
   });
 
+  it('reads autoplay and announce on videos', () => {
+    const url = 'https://youtu.be/dQw4w9WgXcQ';
+    expect(parse({ type: 'video', url, autoplay: true, announce: ' Playing ' })).toMatchObject({
+      ok: true,
+      value: { autoplay: true, announce: 'Playing' },
+    });
+    const plain = parse({ type: 'video', url });
+    expect(plain.ok && 'autoplay' in plain.value).toBe(false);
+    expect(parse({ type: 'video', url, autoplay: 'yes' }).ok).toBe(false);
+  });
+
   it('parses image, audio and podcast blocks', () => {
     expect(parse({ type: 'image', url: 'https://x.test/a.png', alt: 'A', caption: 'C' })).toMatchObject({
       ok: true,

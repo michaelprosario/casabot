@@ -5,7 +5,7 @@ import type { BlockSource, ConnectionStatus, SourceMessage, SpeechService } from
 import { seqIds } from '../core/test-helpers';
 import { AGENT_FRAME_CONFIG, BLOCK_SOURCE, ID_GENERATOR, SPEECH_SERVICE } from '../infra/providers';
 import { SpeechSettings } from '../infra/speech-settings';
-import { FrameStore } from './frame-store';
+import { ANNOUNCE_MAX_MS, FrameStore } from './frame-store';
 
 class FakeSource implements BlockSource {
   readonly subject = new Subject<SourceMessage>();
@@ -25,8 +25,8 @@ class FakeSpeech implements SpeechService {
   stops = 0;
   unlocked = false;
   unlock() { this.unlocked = true; }
-  speak(chunks: string[]) { this.spoken.push(chunks); }
-  stop() { this.stops++; }
+  speak(chunks: string[]) { this.spoken.push(chunks); this.speaking.set(true); }
+  stop() { this.stops++; this.speaking.set(false); }
   pause() {}
   resume() {}
 }
@@ -136,5 +136,62 @@ describe('FrameStore', () => {
     expect(summary).toMatchObject({ ok: true, added: 2, rejected: 1 });
     expect(speech.spoken).toEqual([['B.']]);
     expect(store.importJson('{oops').ok).toBe(false);
+  });
+
+  describe('autoplay video', () => {
+    const video = {
+      id: 'v', type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ', autoplay: true, announce: 'Playing your requested item',
+    };
+
+    it('reads the announcement, then releases the video', () => {
+      const { store, source, speech } = setup();
+      store.start();
+      source.push(video);
+      expect(speech.spoken).toEqual([['Playing your requested item.']]);
+      expect(store.mediaHeld()).toBe(true);
+      speech.speaking.set(false);
+      expect(store.mediaHeld()).toBe(false);
+    });
+
+    it('releases the video when speech never finishes', () => {
+      vi.useFakeTimers();
+      try {
+        const { store, source } = setup();
+        store.start();
+        source.push(video);
+        vi.advanceTimersByTime(ANNOUNCE_MAX_MS);
+        expect(store.mediaHeld()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('plays at once when muted', () => {
+      const { store, source, speech } = setup();
+      store.start();
+      store.toggleMute();
+      source.push(video);
+      expect(speech.spoken).toEqual([]);
+      expect(store.mediaHeld()).toBe(false);
+    });
+
+    it('jumps to the video while the user browses older frames', () => {
+      const { store, source, speech } = setup();
+      store.start();
+      source.push({ id: 'a', type: 'markdown', text: 'One.' });
+      source.push({ id: 'b', type: 'markdown', text: 'Two.' });
+      store.prev();
+      source.push(video);
+      expect(store.current()?.block.id).toBe('v');
+      expect(speech.spoken.at(-1)).toEqual(['Playing your requested item.']);
+    });
+
+    it('does not hold media for videos without autoplay', () => {
+      const { store, source, speech } = setup();
+      store.start();
+      source.push({ ...video, autoplay: false });
+      expect(speech.spoken).toEqual([]);
+      expect(store.mediaHeld()).toBe(false);
+    });
   });
 });

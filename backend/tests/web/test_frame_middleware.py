@@ -1,9 +1,9 @@
 from langchain.agents import create_agent
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from casabot.core.frames.service import FrameService
-from casabot.web.agent.frame_middleware import TITLE_MAX, ReplyToFrameMiddleware, reply_block
+from casabot.web.agent.frame_middleware import PLAYING, TITLE_MAX, ReplyToFrameMiddleware, reply_block
 from tests.fakes import FakeFramePublisher, FixedClock, sequential_ids
 
 
@@ -49,3 +49,13 @@ async def test_frame_failure_does_not_break_the_run():
     agent = create_agent(model=model, middleware=[ReplyToFrameMiddleware(svc)])
     result = await agent.ainvoke({"messages": [HumanMessage("hi")]})
     assert result["messages"][-1].text == "Hello!"
+
+
+def test_reply_is_not_mirrored_over_media_started_in_the_same_turn():
+    played = [HumanMessage("Play Radiolab"), ToolMessage("Now playing", tool_call_id="1", artifact={PLAYING: True}),
+              AIMessage("Playing your requested item")]
+    assert reply_block(played) is None
+    assert reply_block([*played, HumanMessage("Thanks"), AIMessage("Enjoy!")])["text"] == "Enjoy!"
+
+    failed = [HumanMessage("Play X"), ToolMessage("ERROR", tool_call_id="1", artifact={}), AIMessage("Not found.")]
+    assert reply_block(failed)["text"] == "Not found."

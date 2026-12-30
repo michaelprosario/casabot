@@ -8,6 +8,8 @@ import { AGENT_FRAME_CONFIG, BLOCK_SOURCE, ID_GENERATOR, SPEECH_SERVICE } from '
 import { SpeechSettings } from '../infra/speech-settings';
 
 export const REJECTED_MAX = 100;
+/** Start the video anyway after this long, in case the browser's speech never reports that it finished. */
+export const ANNOUNCE_MAX_MS = 6000;
 
 export interface ImportSummary {
   ok: boolean;
@@ -36,6 +38,11 @@ export class FrameStore {
   readonly speaking = this.speech.speaking;
   readonly muted = this.settings.muted;
 
+  private readonly announcing = signal(false);
+  private announceTimer: ReturnType<typeof setTimeout> | undefined;
+  /** True while a video's announcement is read aloud; the video starts when this turns false. */
+  readonly mediaHeld = computed(() => this.announcing() && this.speech.speaking());
+
   readonly current = computed<Frame | null>(() => this.deck().current);
   readonly frames = computed(() => this.deck().frames);
   readonly position = computed(() => ({ index: this.deck().currentIndex, total: this.deck().length }));
@@ -49,6 +56,7 @@ export class FrameStore {
     inject(DestroyRef).onDestroy(() => {
       sub.unsubscribe();
       this.source.disconnect();
+      this.endAnnouncement();
       this.speech.stop();
     });
   }
@@ -138,23 +146,45 @@ export class FrameStore {
     if (!res.ok) return;
     this.deck.set(res.value.deck);
     if (res.value.outcome === 'shown' && res.value.frame) this.speakFrame(res.value.frame);
+    else if (res.value.outcome === 'queued' && parsed.value.type === 'video' && parsed.value.autoplay) {
+      // The user asked for this to play now, so show it even while they browse older frames.
+      this.jumpToLatest();
+      const frame = this.current();
+      if (frame) this.speakFrame(frame);
+    }
   }
 
   private navigate(res: ReturnType<FrameDeck['goTo']>): void {
     if (!res.ok) return;
+    this.endAnnouncement();
     this.speech.stop();
     this.deck.set(res.value.deck);
   }
 
   private speakFrame(frame: Frame, force = false): void {
+    this.endAnnouncement();
     if (!this.started() || this.settings.muted()) return;
     const b = frame.block;
+    if (b.type === 'video' && b.autoplay && b.announce) {
+      this.announcing.set(true);
+      this.announceTimer = setTimeout(() => this.endAnnouncement(), ANNOUNCE_MAX_MS);
+      this.say(b.announce);
+      return;
+    }
     if (b.type !== 'markdown' || (!b.speak && !force)) {
       this.speech.stop();
       return;
     }
-    const chunks = toSpeechText(b.text);
-    this.speech.speak(chunks, { voiceURI: this.settings.voiceURI(), rate: this.settings.rate() });
+    this.say(b.text);
+  }
+
+  private say(markdown: string): void {
+    this.speech.speak(toSpeechText(markdown), { voiceURI: this.settings.voiceURI(), rate: this.settings.rate() });
+  }
+
+  private endAnnouncement(): void {
+    clearTimeout(this.announceTimer);
+    this.announcing.set(false);
   }
 
   private addRejected(...items: RejectedMessage[]): void {

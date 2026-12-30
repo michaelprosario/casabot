@@ -74,7 +74,7 @@
           @switch (frame.block.type) {
             @case ('markdown') { <af-markdown-view [block]="$any(frame.block)" /> }
             @case ('image') { <af-image-view [block]="$any(frame.block)" /> }
-            @case ('video') { <af-video-view [block]="$any(frame.block)" /> }
+            @case ('video') { <af-video-view [block]="$any(frame.block)" [held]="store.mediaHeld()" /> }
             @case ('audio') { <af-audio-view [block]="$any(frame.block)" /> }
             @case ('podcast') { <af-podcast-view [block]="$any(frame.block)" /> }
           }

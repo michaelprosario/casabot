@@ -5,6 +5,7 @@ import type { AudioBlock, ImageBlock, MarkdownBlock, PodcastBlock, VideoBlock } 
 import { podcastEmbedSrc, videoEmbedSrc } from '../core/embeds';
 import { MarkdownPipe } from './markdown.pipe';
 
+/** Must be a static attribute: Angular refuses to bind `allow` on an iframe (NG0910). */
 const IFRAME_ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
 
 /** Only ever called with srcs built by core/embeds.ts from parsed IDs (spec D5), never raw URLs. */
@@ -48,16 +49,21 @@ export class ImageView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
-    @if (embedSrc(); as src) {
+    @if (b.announce) {
+      <p class="announce" role="status">{{ b.announce }}</p>
+    }
+    @if (held()) {
+      <div class="video"></div>
+    } @else if (embedSrc(); as src) {
       <div class="video">
-        <iframe [src]="src" [title]="b.title ?? 'Video'" [attr.allow]="allow" allowfullscreen
+        <iframe [src]="src" [title]="b.title ?? 'Video'" allow="${IFRAME_ALLOW}" allowfullscreen
           referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
       </div>
       <a class="open-link" [href]="b.url" target="_blank" rel="noopener noreferrer">
-        Open on {{ b.embed.kind === 'youtube' ? 'YouTube' : 'Vimeo' }}
+        Open on {{ b.embed.kind === 'vimeo' ? 'Vimeo' : 'YouTube' }}
       </a>
     } @else if (b.embed.kind === 'file') {
-      <video class="video-file" [src]="b.url" controls preload="metadata"></video>
+      <video class="video-file" [src]="b.url" controls preload="metadata" [autoplay]="!!b.autoplay"></video>
     } @else {
       <a class="link-card" [href]="b.url" target="_blank" rel="noopener noreferrer">Open video<br /><small>{{ b.url }}</small></a>
     }
@@ -66,8 +72,12 @@ export class ImageView {
 export class VideoView {
   private readonly sanitizer = inject(DomSanitizer);
   readonly block = input.required<VideoBlock>();
-  readonly allow = IFRAME_ALLOW;
-  readonly embedSrc = computed(() => trusted(this.sanitizer, videoEmbedSrc(this.block().embed, this.block().start)));
+  /** Keep the player out until the announcement has been read. */
+  readonly held = input(false);
+  readonly embedSrc = computed(() => {
+    const { embed, start, autoplay } = this.block();
+    return trusted(this.sanitizer, videoEmbedSrc(embed, start, autoplay));
+  });
 }
 
 @Component({
@@ -108,7 +118,7 @@ export class AudioView {
           <div class="markdown" [innerHTML]="b.description | markdown"></div>
         }
         @if (embedSrc(); as src) {
-          <iframe class="podcast-embed" [src]="src" [title]="b.title ?? 'Podcast'" [attr.allow]="allow"
+          <iframe class="podcast-embed" [src]="src" [title]="b.title ?? 'Podcast'" allow="${IFRAME_ALLOW}"
             referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
         } @else if (b.embed.kind === 'audio' && !audioFailed()) {
           <div class="player">
@@ -133,7 +143,6 @@ export class AudioView {
 export class PodcastView {
   private readonly sanitizer = inject(DomSanitizer);
   readonly block = input.required<PodcastBlock>();
-  readonly allow = IFRAME_ALLOW;
   readonly rates = [1, 1.25, 1.5, 1.75, 2];
   readonly audioFailed = signal(false);
   readonly embedSrc = computed(() => trusted(this.sanitizer, podcastEmbedSrc(this.block().embed)));

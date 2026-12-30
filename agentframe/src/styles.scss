@@ -69,6 +69,7 @@ small { color: var(--mat-sys-on-surface-variant); }
 .placeholder, .link-card { display: block; padding: 2rem; border: 1px dashed var(--mat-sys-outline); border-radius: 16px;
   text-align: center; color: var(--mat-sys-on-surface); text-decoration: none; word-break: break-all;
   transition: background-color var(--casa-motion-fast); }
+.announce { margin: 0 0 0.75rem; color: var(--mat-sys-primary); font: var(--mat-sys-title-large); }
 .video { aspect-ratio: 16 / 9; width: 100%; max-height: 75vh; }
 .video iframe { width: 100%; height: 100%; border: 0; border-radius: 16px; }
 .video-file { width: 100%; max-height: 75vh; border-radius: 16px; }
