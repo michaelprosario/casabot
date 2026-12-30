@@ -53,6 +53,8 @@ h2 mat-icon { color: var(--mat-sys-primary); }
 
 .composer { display: flex; gap: 0.5rem; align-items: flex-end; margin-top: 0.5rem; }
 mat-form-field { flex: 1; min-width: 0; }
+.mic { --mat-icon-button-state-layer-size: 48px; margin-right: 4px; }
+.mic:not(:disabled) { color: var(--mat-sys-primary); }
 .round {
   flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; cursor: pointer;
   display: grid; place-items: center; color: var(--mat-sys-on-primary);

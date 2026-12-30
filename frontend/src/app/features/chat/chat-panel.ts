@@ -19,6 +19,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 import { AgentChatService, MAX_MESSAGE_LENGTH } from '../../core/agent/agent-chat.service';
+import { SpeechInputService } from '../../core/speech/speech-input.service';
 import { MarkdownPipe } from './markdown.pipe';
 import { isNearBottom } from './near-bottom';
 
@@ -98,6 +99,7 @@ const TOOL_LABELS: Record<string, string> = {
       <form class="composer" (ngSubmit)="send(draft())">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <textarea
+            #promptBox
             matInput
             cdkTextareaAutosize
             cdkAutosizeMinRows="1"
@@ -110,6 +112,20 @@ const TOOL_LABELS: Record<string, string> = {
             (ngModelChange)="draft.set($event)"
             (keydown.enter)="onEnter($event)"
           ></textarea>
+          @if (speech.supported) {
+            <!-- stopPropagation: a click in the field would focus the text and open the phone keyboard. -->
+            <button
+              type="button"
+              matIconButton
+              matSuffix
+              class="mic"
+              aria-label="Speak your prompt"
+              [disabled]="chat.isStreaming()"
+              (click)="$event.stopPropagation(); speak()"
+            >
+              <mat-icon svgIcon="mic" />
+            </button>
+          }
         </mat-form-field>
         @if (chat.isStreaming()) {
           <button type="button" class="round stop" aria-label="Stop" (click)="chat.stop()"><mat-icon svgIcon="stop" /></button>
@@ -125,6 +141,7 @@ const TOOL_LABELS: Record<string, string> = {
 })
 export class ChatPanel {
   protected readonly chat = inject(AgentChatService);
+  protected readonly speech = inject(SpeechInputService);
   protected readonly draft = signal('');
   protected readonly maxLength = MAX_MESSAGE_LENGTH;
   protected readonly suggestions = [
@@ -139,15 +156,17 @@ export class ChatPanel {
   protected readonly following = signal(true);
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+  private readonly promptBox = viewChild.required<ElementRef<HTMLTextAreaElement>>('promptBox');
+  private readonly injector = inject(Injector);
+  private speaking = false;
 
   constructor() {
-    const injector = inject(Injector);
     const destroyRef = inject(DestroyRef);
     let destroyed = false;
     destroyRef.onDestroy(() => (destroyed = true));
 
     void this.chat.restore().then(() => {
-      if (!destroyed) afterNextRender(() => this.animateNew.set(true), { injector });
+      if (!destroyed) afterNextRender(() => this.animateNew.set(true), { injector: this.injector });
     });
 
     // Keep the newest message in view, unless the user is reading earlier ones.
@@ -195,6 +214,26 @@ export class ChatPanel {
     if (e.shiftKey) return; // Shift+Enter → newline
     e.preventDefault();
     this.send(this.draft());
+  }
+
+  /** Adds a spoken phrase to the draft. It is never sent automatically: speech can be misheard. */
+  protected async speak(): Promise<void> {
+    if (this.speaking) return;
+    this.speaking = true;
+    try {
+      this.speech.start(); // before loading the dialog, while the browser still sees the click
+      const { openSpeakDialog } = await import('./speak-dialog');
+      const text = await openSpeakDialog(this.injector);
+      if (!text) return;
+      this.draft.update((draft) => {
+        const space = !draft || /\s$/.test(draft) ? '' : ' ';
+        return (draft + space + text).slice(0, MAX_MESSAGE_LENGTH);
+      });
+      this.promptBox().nativeElement.focus();
+    } finally {
+      this.speech.cancel(); // in case the dialog could not be loaded
+      this.speaking = false;
+    }
   }
 
   protected send(text: string): void {
