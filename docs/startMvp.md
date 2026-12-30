@@ -156,7 +156,7 @@ casabot/
 └── frontend/
     ├── angular.json
     ├── package.json
-    ├── proxy.conf.json         ← dev only: forwards API paths to :2024
+    ├── proxy.conf.mjs          ← dev only: forwards API paths to :2024
     └── src/app/
         ├── app.config.ts
         ├── app.routes.ts
@@ -924,20 +924,28 @@ All API URLs are **root-relative** (`/todos`, `/threads/...`), and the SDK uses 
 
 `angular.json`: set `"baseHref": "/app/"` in the `production` configuration. In `development`, keep `/` so `ng serve` stays simple.
 
-```jsonc
-// frontend/proxy.conf.json: dev only, forwards API paths to the backend
-{
-  "/threads":    { "target": "http://localhost:2024", "secure": false },
-  "/runs":       { "target": "http://localhost:2024", "secure": false },
-  "/assistants": { "target": "http://localhost:2024", "secure": false },
-  "/todos":      { "target": "http://localhost:2024", "secure": false }
-}
+```js
+// frontend/proxy.conf.mjs: dev only, forwards API paths to the backend.
+// /todos is also a page, so requests for HTML go to the Angular app instead.
+const target = 'http://localhost:2024';
+
+export default {
+  '/threads': { target, secure: false },
+  '/runs': { target, secure: false },
+  '/assistants': { target, secure: false },
+  '/todos': {
+    target,
+    secure: false,
+    // /todos is both an API path and a page: let page loads through to the Angular app.
+    bypass: (req) => (req.headers.accept?.includes('text/html') ? '/index.html' : undefined),
+  },
+};
 ```
 
 ```jsonc
 // frontend/package.json (scripts)
 {
-  "start": "ng serve --proxy-config proxy.conf.json",
+  "start": "ng serve --proxy-config proxy.conf.mjs",
   "build": "ng build --configuration production",
   "build:backend": "bash ../scripts/build-ui.sh",
   "test": "ng test"

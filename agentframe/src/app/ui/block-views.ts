@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import type { AudioBlock, ImageBlock, MarkdownBlock, PodcastBlock, VideoBlock } from '../core/block.model';
 import { podcastEmbedSrc, videoEmbedSrc } from '../core/embeds';
@@ -58,7 +59,7 @@ export class ImageView {
     } @else if (b.embed.kind === 'file') {
       <video class="video-file" [src]="b.url" controls preload="metadata"></video>
     } @else {
-      <a class="link-card" [href]="b.url" target="_blank" rel="noopener noreferrer">▶ Open video<br /><small>{{ b.url }}</small></a>
+      <a class="link-card" [href]="b.url" target="_blank" rel="noopener noreferrer">Open video<br /><small>{{ b.url }}</small></a>
     }
   `,
 })
@@ -91,7 +92,7 @@ export class AudioView {
 @Component({
   selector: 'af-podcast-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MarkdownPipe],
+  imports: [MarkdownPipe, MatButtonModule],
   template: `
     @let b = block();
     <div class="podcast">
@@ -112,8 +113,8 @@ export class AudioView {
         } @else if (b.embed.kind === 'audio' && !audioFailed()) {
           <div class="player">
             <audio #player [src]="b.url" controls preload="metadata" (error)="audioFailed.set(true)"></audio>
-            <button type="button" (click)="player.currentTime = player.currentTime - 15">−15 s</button>
-            <button type="button" (click)="player.currentTime = player.currentTime + 30">+30 s</button>
+            <button type="button" matButton (click)="player.currentTime = player.currentTime - 15">−15 s</button>
+            <button type="button" matButton (click)="player.currentTime = player.currentTime + 30">+30 s</button>
             <label>Speed
               <select #rate (change)="player.playbackRate = +rate.value">
                 @for (r of rates; track r) {

@@ -1,8 +1,9 @@
 import { httpResource } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 
 import { AgentChatService } from '../agent/agent-chat.service';
 import { TodoApiService, TODOS_URL } from './todo-api.service';
+import { TodoView, nextTodoView } from './todo-view';
 import { Todo, TodoFilter, problemMessage } from './todo.model';
 
 @Injectable({ providedIn: 'root' })
@@ -20,11 +21,17 @@ export class TodoStore {
     { defaultValue: [] },
   );
 
+  /** What the list shows: the previous todos stay visible while a new filter loads. */
+  readonly view = linkedSignal<Todo[] | null, TodoView>({
+    source: () => (this.todos.status() === 'resolved' ? this.todos.value() : null),
+    computation: (loaded, previous) => nextTodoView(previous?.value, loaded, untracked(this.filter)),
+  });
+
   /** Counts open items across all filters, for the header badge. */
   private readonly openTodos = httpResource<Todo[]>(() => ({ url: TODOS_URL, params: { status: 'open' } }), {
     defaultValue: [],
   });
-  readonly openCount = computed(() => this.openTodos.value().length);
+  readonly openCount = computed(() => (this.openTodos.hasValue() ? this.openTodos.value().length : 0));
 
   readonly mutationError = signal<string | null>(null);
   readonly busy = signal(false);

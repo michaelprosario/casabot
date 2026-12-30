@@ -114,7 +114,7 @@ casabot/
     │   │   └── sample-session.json   ← one block of each type, plus 2 invalid ones
     │   └── mock-server.test.mjs   ← node:test smoke test
     └── src/
-        ├── main.ts, index.html, styles.css
+        ├── main.ts, index.html, styles.scss
         └── app/
             ├── app.ts, app.config.ts
             ├── core/

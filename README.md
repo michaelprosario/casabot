@@ -56,17 +56,20 @@ cd backend && uv run pytest                    # unit tests (Core, API incl. /fr
 cd backend && uv run pytest -m integration     # MongoDB repository (needs Mongo on :27017)
 cd backend && uv run python scripts/smoke_agent.py   # end-to-end agent checks (needs a running server + GOOGLE_API_KEY)
 cd frontend && npm test                        # Angular unit tests (Vitest)
+cd agentframe && npm test                      # theme sync check + Angular unit tests (Vitest)
 ```
 
 ## Layout
 - `backend/`: Python (uv). Clean architecture: `core/` (domain, commands/queries, `AppResult`; features `todos`, `weather`, `frames`), `infra/` (Mongo, Open-Meteo, Gemini, WebSocket frame hub, settings), `web/` (Deep Agent + tools, FastAPI custom routes incl. `/frames`, static UI)
 - `frontend/`: Angular 22 (standalone, zoneless, signals). `AgentChatService` wraps `@langchain/langgraph-sdk`; assistant replies render as markdown via `MarkdownPipe` (`marked`, sanitized by Angular)
-- `scripts/`: UI build scripts
+- `agentframe/`: Angular 22 frame viewer, same look as `frontend/`. Both use Angular Material with a dark gold theme from `src/theme/_casabot-theme.scss`; edit it in `frontend/` and copy it to `agentframe/` (a test fails if they differ)
+- `scripts/`: UI build scripts, theme sync test
 - `Dockerfile`, `docker-compose.yml`: single app image (Angular build + Python backend) plus MongoDB
 
 ## Docs
 - [startMvp.md](startMvp.md): MVP tech spec (architecture, backend, frontend ↔ agent pattern, Angular UI, static hosting, containers, implementation notes)
 - [docs/agentFrameTechSpec.md](docs/agentFrameTechSpec.md): agentFrame tech spec (Angular frame viewer for agent output over WebSocket or pasted JSON, plus a Node mock server). The backend side (§10: `/frames` WebSocket, `POST /frames`, `show_frame` tool) is built. Requirements: [docs/agentFrame.md](docs/agentFrame.md)
+- [docs/UxTechPlan.md](docs/UxTechPlan.md): UX plan (built; device checks pending): dark and gold Material Design, mobile-first layout, motion
 - [agents.md](agents.md): architecture rules, tech stack and standards
 
 ## Dev tooling
