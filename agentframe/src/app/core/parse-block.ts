@@ -191,10 +191,20 @@ export function parseBlock(cmd: ParseBlockCommand, ids: IdGenerator): AppResult<
     case 'video': {
       const url = r.url('url', true);
       const explicitStart = r.optSeconds('start');
+      const autoplay = r.optBool('autoplay', false);
+      const announce = r.optString('announce', TITLE_MAX);
       if (url) {
         const resolved = resolveVideoEmbed(url);
         const start = explicitStart ?? resolved.start;
-        block = { ...base, type, url, embed: resolved.embed, ...(start != null ? { start } : {}) };
+        block = {
+          ...base,
+          type,
+          url,
+          embed: resolved.embed,
+          ...(start != null ? { start } : {}),
+          ...(autoplay ? { autoplay } : {}),
+          ...(announce ? { announce } : {}),
+        };
       }
       break;
     }

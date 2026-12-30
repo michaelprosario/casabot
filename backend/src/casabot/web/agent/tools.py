@@ -9,6 +9,8 @@ from typing import Any, Literal
 from langchain.tools import tool
 
 from casabot.core.frames.commands import ShowFrame
+from casabot.core.music.commands import PlayArtist
+from casabot.core.podcasts.commands import PlayLatestEpisode
 from casabot.core.results import AppResult
 from casabot.core.todos.commands import AddTodo
 from casabot.core.todos.entities import TodoSource, TodoStatus
@@ -17,6 +19,7 @@ from casabot.core.weather.queries import GetTodaysWeather
 from casabot.infra.container import get_container
 from casabot.infra.llm import GOOGLE_PROVIDER_PREFIX
 from casabot.infra.settings import Settings
+from casabot.web.agent.frame_middleware import PLAYING
 
 HOUSEHOLD_ID = "default"  # MVP: single household. Becomes runtime context once auth exists.
 
@@ -130,7 +133,44 @@ async def show_frame(
     return result.message if result.success else _errors(result)
 
 
-ALL_TOOLS = [add_household_todo, list_household_todos, get_weather_today, get_today_date, show_frame]
+@tool(response_format="content_and_artifact")
+async def play_latest_podcast_episode(show: str) -> tuple[str, dict[str, Any]]:
+    """Find the latest episode of a podcast on YouTube and start playing it on the family's agentFrame screen.
+
+    Args:
+        show: Name of the podcast only, e.g. "Wait Wait... Don't Tell Me!".
+    """
+    result = await get_container().podcast_service.play_latest(PlayLatestEpisode(show))
+    if not result.success:
+        return _errors(result), {}
+    episode, clients = result.value.episode, result.value.clients
+    found = f"“{episode.title}” from {episode.channel}, published {episode.published} ({episode.url})"
+    if clients == 0:
+        return f"Found {found}, but it is NOT playing: no frame viewer is connected.", {}
+    return f"Now playing {found}.", {PLAYING: True}
+
+
+@tool(response_format="content_and_artifact")
+async def play_music_by_artist(artist: str) -> tuple[str, dict[str, Any]]:
+    """Find a YouTube playlist of an artist's or band's music and start playing it on the family's agentFrame screen.
+
+    Args:
+        artist: Name of the artist or band only, e.g. "Sting".
+    """
+    result = await get_container().music_service.play_artist(PlayArtist(artist))
+    if not result.success:
+        return _errors(result), {}
+    playlist, clients = result.value.playlist, result.value.clients
+    found = f"the playlist “{playlist.title}” from {playlist.channel} ({playlist.url})"
+    if clients == 0:
+        return f"Found {found}, but it is NOT playing: no frame viewer is connected.", {}
+    return f"Now playing {found}.", {PLAYING: True}
+
+
+ALL_TOOLS = [
+    add_household_todo, list_household_todos, get_weather_today, get_today_date, show_frame,
+    play_latest_podcast_episode, play_music_by_artist,
+]
 
 # Gemini's built-in Google Search: a provider tool dict, executed server-side by Gemini.
 # LangChain passes it straight through to the Gemini API, so no extra dependency is needed.

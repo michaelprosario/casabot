@@ -11,7 +11,8 @@ describe('MarkdownPipe', () => {
   });
 
   it('renders GFM tables and single-newline breaks', () => {
-    expect(pipe.transform('| a | b |\n|---|---|\n| 1 | 2 |')).toContain('<table>');
+    expect(pipe.transform('| a | b |\n|---|---|\n| 1 | 2 |')).toContain('<table tabindex="0">');
+    expect(pipe.transform('```\ncode\n```')).toContain('<pre tabindex="0">');
     expect(pipe.transform('line one\nline two')).toContain('<br>');
   });
 

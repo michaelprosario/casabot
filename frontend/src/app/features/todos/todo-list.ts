@@ -1,33 +1,43 @@
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipSelectionChange, MatChipsModule } from '@angular/material/chips';
+import { MatIcon } from '@angular/material/icon';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 
 import { Todo, TodoFilter } from '../../core/todos/todo.model';
 import { TodoStore } from '../../core/todos/todo.store';
+import { ConfirmService } from '../shared/confirm.service';
 import { TodoForm } from './todo-form';
 
 @Component({
   selector: 'app-todo-list',
-  imports: [RouterLink, TodoForm],
+  imports: [RouterLink, TodoForm, MatButtonModule, MatCheckboxModule, MatChipsModule, MatIcon, MatProgressBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel todos" aria-labelledby="todos-title">
-      <header class="panel-header">
-        <h2 id="todos-title">Household todos <span class="badge" aria-label="open items">{{ store.openCount() }}</span></h2>
-      </header>
+      <h2 id="todos-title">
+        Todos
+        <!-- One-item list: a new number is a new element, so it pops. -->
+        @for (count of [store.openCount()]; track count) {
+          <span class="count" animate.enter="count-pop">{{ count }}<span class="sr-only"> open</span></span>
+        }
+      </h2>
 
       <app-todo-form [busy]="store.busy()" (submitted)="add($event)" />
 
-      <div class="filters" role="group" aria-label="Filter todos">
+      <mat-chip-listbox aria-label="Filter todos">
         @for (f of filters; track f.value) {
-          <button
-            type="button"
-            class="chip"
-            [class.active]="store.filter() === f.value"
-            [attr.aria-pressed]="store.filter() === f.value"
-            (click)="store.filter.set(f.value)"
-          >
+          <mat-chip-option [selected]="store.filter() === f.value" (selectionChange)="onFilter(f.value, $event)">
             {{ f.label }}
-          </button>
+          </mat-chip-option>
+        }
+      </mat-chip-listbox>
+
+      <div class="loading">
+        @if (store.todos.isLoading()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading todos" />
         }
       </div>
 
@@ -38,32 +48,51 @@ import { TodoForm } from './todo-form';
       @if (store.todos.error()) {
         <p class="error" role="alert">
           Couldn't load todos.
-          <button type="button" class="link" (click)="store.reload()">Retry</button>
+          <button type="button" matButton (click)="store.reload()">Retry</button>
         </p>
       } @else {
-        <ul class="todo-items" [attr.aria-busy]="store.todos.isLoading()">
-          @for (todo of store.todos.value(); track todo.id) {
-            <li class="todo" [class.done]="todo.status === 'done'">
-              <input
-                type="checkbox"
-                [id]="'todo-' + todo.id"
-                [checked]="todo.status === 'done'"
-                (change)="store.toggle(todo)"
-                [attr.aria-label]="'Mark ' + todo.title + (todo.status === 'done' ? ' as open' : ' as done')"
-              />
-              <a class="title" [routerLink]="['/todos', todo.id]">{{ todo.title }}</a>
+        <ul [attr.aria-busy]="store.todos.isLoading()">
+          @for (todo of store.view().items; track todo.id) {
+            <li
+              [class.done]="todo.status === 'done' || celebrating() === todo.id"
+              [animate.enter]="store.view().added.has(todo.id) ? 'row-enter' : ''"
+              [animate.leave]="leaveClass(todo)"
+            >
+              <span class="check">
+                <mat-checkbox
+                  [checked]="todo.status === 'done'"
+                  (change)="toggle(todo, $event)"
+                  [aria-label]="'Mark ' + todo.title + (todo.status === 'done' ? ' as open' : ' as done')"
+                />
+                @if (celebrating() === todo.id) {
+                  <span class="sparkle" aria-hidden="true">
+                    @for (angle of sparkleAngles; track angle) {
+                      <i [style.--angle]="angle + 'deg'"></i>
+                    }
+                  </span>
+                }
+              </span>
+              <a [routerLink]="['/todos', todo.id]">
+                <span class="title">{{ todo.title }}</span>
+                @if (todo.dueDate) {
+                  <span class="due">Due {{ todo.dueDate }}</span>
+                }
+              </a>
               @if (todo.source === 'agent') {
-                <span class="tag" title="Added by CasaBot">🤖</span>
+                <mat-icon class="agent" svgIcon="smart_toy" role="img" aria-label="Added by CasaBot" aria-hidden="false" />
               }
-              @if (todo.dueDate) {
-                <span class="due">{{ todo.dueDate }}</span>
-              }
-              <button type="button" class="icon" (click)="remove(todo)" [attr.aria-label]="'Delete ' + todo.title">
-                🗑
+              <button
+                type="button"
+                matIconButton
+                class="delete"
+                (click)="remove(todo)"
+                [attr.aria-label]="'Delete ' + todo.title"
+              >
+                <mat-icon svgIcon="delete" />
               </button>
             </li>
           } @empty {
-            @if (!store.todos.isLoading()) {
+            @if (store.view().filter) {
               <li class="empty">{{ emptyText() }}</li>
             }
           }
@@ -71,9 +100,11 @@ import { TodoForm } from './todo-form';
       }
     </section>
   `,
+  styleUrl: './todo-list.css',
 })
 export class TodoList {
   protected readonly store = inject(TodoStore);
+  private readonly confirm = inject(ConfirmService);
   private readonly form = viewChild.required(TodoForm);
 
   protected readonly filters: { value: TodoFilter; label: string }[] = [
@@ -81,17 +112,49 @@ export class TodoList {
     { value: 'done', label: 'Done' },
     { value: 'all', label: 'All' },
   ];
+  protected readonly sparkleAngles = [0, 60, 120, 180, 240, 300];
+
+  /** The todo the user just completed: shows the sparkle and strikes the title through. */
+  protected readonly celebrating = signal<string | null>(null);
+  /** Todos the user acted on. Only these animate out; a filter change swaps rows instantly. */
+  private readonly departing = new Set<string>();
 
   protected async add(title: string): Promise<void> {
     if (await this.store.add(title)) this.form().reset();
   }
 
-  protected remove(todo: Todo): void {
-    if (confirm(`Delete “${todo.title}”?`)) void this.store.remove(todo.id);
+  protected onFilter(value: TodoFilter, change: MatChipSelectionChange): void {
+    if (change.selected) {
+      this.departing.clear();
+      this.celebrating.set(null);
+      this.store.filter.set(value);
+    } else if (change.isUserInput && this.store.filter() === value) {
+      change.source.select(); // one filter is always active
+    }
+  }
+
+  protected async toggle(todo: Todo, change: MatCheckboxChange): Promise<void> {
+    this.departing.add(todo.id);
+    this.celebrating.set(change.checked ? todo.id : null);
+    if (await this.store.toggle(todo)) return;
+    this.departing.delete(todo.id);
+    this.celebrating.set(null);
+    change.source.checked = !change.checked; // not saved, so show the real state again
+  }
+
+  protected async remove(todo: Todo): Promise<void> {
+    if (!(await this.confirm.askDeleteTodo(todo.title))) return;
+    this.departing.add(todo.id);
+    if (!(await this.store.remove(todo.id))) this.departing.delete(todo.id);
+  }
+
+  protected leaveClass(todo: Todo): string {
+    if (!this.departing.has(todo.id)) return '';
+    return this.celebrating() === todo.id ? 'row-leave-done' : 'row-leave';
   }
 
   protected emptyText(): string {
-    switch (this.store.filter()) {
+    switch (this.store.view().filter) {
       case 'open':
         return 'Nothing to do. Add a todo or ask CasaBot!';
       case 'done':

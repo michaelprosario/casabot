@@ -35,12 +35,13 @@ export class AgentChatService {
   /** Rehydrates the saved conversation, if any. */
   async restore(): Promise<void> {
     const id = this._threadId();
-    if (!id) return;
+    if (!id || this.hasConversation()) return; // nothing saved, or already loaded
     try {
       const state = await this.client.threads.getState<{ messages?: Message[] }>(id);
+      if (this.hasConversation()) return; // the user started chatting meanwhile
       this._messages.set(toChatMessages(state.values?.messages ?? []));
     } catch {
-      this.newConversation(); // thread gone (e.g. dev server restarted)
+      if (!this.hasConversation()) this.newConversation(); // thread gone (e.g. dev server restarted)
     }
   }
 
@@ -50,13 +51,15 @@ export class AgentChatService {
 
     this._error.set(null);
     this._isStreaming.set(true);
-    this._messages.update((m) => [...m, { id: crypto.randomUUID(), role: 'user', content }]);
+    // The server keeps this ID, so the message stays the same element when the run echoes it back.
+    const id = crypto.randomUUID();
+    this._messages.update((m) => [...m, { id, role: 'user', content }]);
     const abort = (this.abort = new AbortController());
 
     try {
       const threadId = await this.ensureThread();
       const stream = this.client.runs.stream(threadId, ASSISTANT_ID, {
-        input: { messages: [{ role: 'user', content }] },
+        input: { messages: [{ id, role: 'user', content }] },
         streamMode: ['values'],
         onDisconnect: 'cancel',
         signal: abort.signal,

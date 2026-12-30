@@ -9,6 +9,7 @@ export interface BlockBase {
 
 export type VideoEmbed =
   | { kind: 'youtube'; videoId: string }
+  | { kind: 'youtube-playlist'; playlistId: string }
   | { kind: 'vimeo'; videoId: string }
   | { kind: 'file' } // play with <video>
   | { kind: 'link' }; // unknown host: link card only
@@ -21,7 +22,16 @@ export type PodcastEmbed =
 
 export type MarkdownBlock = BlockBase & { type: 'markdown'; text: string; speak: boolean };
 export type ImageBlock = BlockBase & { type: 'image'; url: string; alt?: string; caption?: string };
-export type VideoBlock = BlockBase & { type: 'video'; url: string; start?: number; embed: VideoEmbed };
+export type VideoBlock = BlockBase & {
+  type: 'video';
+  url: string;
+  start?: number;
+  /** Start playing on arrival, without a click. */
+  autoplay?: boolean;
+  /** Short message shown and read aloud before an autoplay video starts. */
+  announce?: string;
+  embed: VideoEmbed;
+};
 export type AudioBlock = BlockBase & { type: 'audio'; url: string; artist?: string };
 export type PodcastBlock = BlockBase & {
   type: 'podcast';

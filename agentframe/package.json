@@ -7,16 +7,21 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "test": "ng test --watch=false",
+    "test": "npm run test:theme && ng test --watch=false",
+    "test:theme": "node --test ../scripts/theme-sync.test.mjs",
     "mock": "node mock-server/mock-server.mjs",
     "test:mock": "node --test mock-server/",
     "dev": "concurrently -k -n mock,ng -c magenta,cyan \"npm:mock\" \"npm:start\""
   },
   "dependencies": {
+    "@angular/cdk": "^22.3.5",
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.4",
+    "@angular/material": "^22.3.5",
     "@angular/platform-browser": "^22.3.0",
+    "@fontsource-variable/roboto-flex": "^6.0.1",
     "marked": "^18.4.2",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

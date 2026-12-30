@@ -13,7 +13,7 @@ from .entities import BLOCK_TYPES, TEXT_MAX, TITLE_MAX, TYPE_ALIASES, FrameBlock
 _FIELDS: dict[str, dict[str, str]] = {
     "markdown": {"text": "text", "speak": "bool"},
     "image": {"url": "url", "alt": "str", "caption": "str"},
-    "video": {"url": "url", "start": "seconds"},
+    "video": {"url": "url", "start": "seconds", "autoplay": "bool", "announce": "str"},
     "audio": {"url": "url", "artist": "str"},
     "podcast": {"url": "url", "show": "str", "episode": "str", "artworkUrl": "url",
                 "description": "text", "publishedAt": "str"},

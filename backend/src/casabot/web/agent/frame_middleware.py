@@ -2,6 +2,7 @@
 
 Runs once per turn, after the agent finishes, so every answer (weather, todos, chat) shows up on the
 screen without the model having to call `show_frame`. `show_frame` stays for images, video and audio.
+A turn that started playing something is not mirrored: the reply frame would replace the player.
 Never raises: a frame problem must not break the chat reply.
 """
 
@@ -9,13 +10,14 @@ import logging
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from casabot.core.frames.commands import ShowFrame
 from casabot.core.frames.service import FrameService
 
 log = logging.getLogger(__name__)
 TITLE_MAX = 80
+PLAYING = "playing"  # tool artifact key: this tool call started playback on the screen
 
 
 class ReplyToFrameMiddleware(AgentMiddleware):
@@ -37,8 +39,11 @@ class ReplyToFrameMiddleware(AgentMiddleware):
 
 
 def reply_block(messages: list[BaseMessage]) -> dict[str, Any] | None:
-    """The markdown block for the turn's final reply, titled with the user's question; None if no reply."""
-    if not messages:
+    """The markdown block for the turn's final reply, titled with the user's question.
+
+    None if there is no reply, or if the turn started playback.
+    """
+    if not messages or _started_playback(messages):
         return None
     last = messages[-1]
     if not isinstance(last, AIMessage) or last.tool_calls:
@@ -53,3 +58,13 @@ def reply_block(messages: list[BaseMessage]) -> dict[str, Any] | None:
         if title:
             block["title"] = title if len(title) <= TITLE_MAX else title[: TITLE_MAX - 1] + "…"
     return block
+
+
+def _started_playback(messages: list[BaseMessage]) -> bool:
+    """True if a tool call since the user's last message started playing media."""
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if isinstance(message, ToolMessage) and isinstance(message.artifact, dict) and message.artifact.get(PLAYING):
+            return True
+    return False

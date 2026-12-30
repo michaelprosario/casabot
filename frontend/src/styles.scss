@@ -1,0 +1,62 @@
+@use '@fontsource-variable/roboto-flex';
+@use 'theme/casabot-theme' as casa;
+
+html {
+  @include casa.casabot-theme;
+}
+
+@include casa.casabot-base;
+@include casa.casabot-markdown('.md');
+
+h1,
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+}
+
+.panel {
+  background: var(--mat-sys-surface);
+  border-radius: 16px;
+}
+
+.error {
+  color: var(--mat-sys-error);
+  background: color-mix(in srgb, var(--mat-sys-error) 12%, transparent);
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+  margin: 0.5rem 0;
+}
+
+.empty {
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+  padding: 1.5rem 1rem;
+}
+
+/* Number of open todos; shared by the todo header and the navigation. */
+.count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  text-align: center;
+  font: var(--mat-sys-label-medium);
+  font-weight: 700;
+  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-primary);
+}
+.count-pop {
+  animation: count-pop 200ms var(--casa-ease);
+}
+@keyframes count-pop {
+  50% {
+    transform: scale(1.3);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+@include casa.casabot-reduced-motion;

@@ -43,6 +43,16 @@ describe('resolveVideoEmbed', () => {
     expect(resolveVideoEmbed('https://evil.test/watch?v=' + id).embed.kind).toBe('link');
   });
 
+  it('recognises YouTube playlist URLs', () => {
+    const playlistId = 'PL9EADF17BD052CE5F';
+    expect(resolveVideoEmbed(`https://www.youtube.com/playlist?list=${playlistId}`).embed).toEqual({
+      kind: 'youtube-playlist',
+      playlistId,
+    });
+    expect(resolveVideoEmbed('https://www.youtube.com/playlist?list=<script>alert</script>').embed.kind).toBe('link');
+    expect(resolveVideoEmbed(`https://evil.test/playlist?list=${playlistId}`).embed.kind).toBe('link');
+  });
+
   it('recognises Vimeo URLs with numeric IDs', () => {
     expect(resolveVideoEmbed('https://vimeo.com/76979871').embed).toEqual({ kind: 'vimeo', videoId: '76979871' });
     expect(resolveVideoEmbed('https://player.vimeo.com/video/76979871#t=30s')).toEqual({
@@ -93,6 +103,22 @@ describe('embed src builders', () => {
       'https://player.vimeo.com/video/76979871?dnt=1#t=12s',
     );
     expect(videoEmbedSrc({ kind: 'file' })).toBeNull();
+  });
+
+  it('adds autoplay when asked', () => {
+    expect(videoEmbedSrc({ kind: 'youtube', videoId: 'dQw4w9WgXcQ' }, undefined, true)).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&autoplay=1',
+    );
+    expect(videoEmbedSrc({ kind: 'vimeo', videoId: '76979871' }, 12, true)).toBe(
+      'https://player.vimeo.com/video/76979871?dnt=1&autoplay=1#t=12s',
+    );
+  });
+
+  it('builds a playlist src', () => {
+    const embed = { kind: 'youtube-playlist', playlistId: 'PL9EADF17BD052CE5F' } as const;
+    const src = 'https://www.youtube-nocookie.com/embed/videoseries?list=PL9EADF17BD052CE5F&rel=0';
+    expect(videoEmbedSrc(embed)).toBe(src);
+    expect(videoEmbedSrc(embed, undefined, true)).toBe(`${src}&autoplay=1`);
   });
 
   it('builds Spotify and Apple srcs', () => {

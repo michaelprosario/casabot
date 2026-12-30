@@ -9,6 +9,7 @@ const YOUTUBE_HOSTS = new Set([
   'www.youtube-nocookie.com',
 ]);
 const YOUTUBE_ID = /^[\w-]{11}$/;
+const YOUTUBE_PLAYLIST_ID = /^[\w-]{12,64}$/;
 const VIMEO_HOSTS = new Set(['vimeo.com', 'www.vimeo.com', 'player.vimeo.com']);
 const SPOTIFY_ID = /^[A-Za-z0-9]{10,40}$/;
 const VIDEO_FILE = /\.(mp4|webm|ogv|mov)$/i;
@@ -49,6 +50,13 @@ function youtubeId(u: URL): string | null {
   return id && YOUTUBE_ID.test(id) ? id : null;
 }
 
+/** The ID from a playlist page URL. A video URL with `&list=` counts as that one video. */
+function youtubePlaylistId(u: URL): string | null {
+  if (!YOUTUBE_HOSTS.has(u.hostname.toLowerCase()) || u.pathname !== '/playlist') return null;
+  const id = u.searchParams.get('list');
+  return id && YOUTUBE_PLAYLIST_ID.test(id) ? id : null;
+}
+
 function vimeoId(u: URL): string | null {
   if (!VIMEO_HOSTS.has(u.hostname.toLowerCase())) return null;
   const segments = u.pathname.split('/').filter(Boolean);
@@ -75,6 +83,9 @@ export function resolveVideoEmbed(raw: string): ResolvedVideo {
     const start = parseTimestamp(u.searchParams.get('t') ?? u.searchParams.get('start'));
     return { embed: { kind: 'youtube', videoId: yt }, ...(start != null ? { start } : {}) };
   }
+
+  const playlistId = youtubePlaylistId(u);
+  if (playlistId) return { embed: { kind: 'youtube-playlist', playlistId } };
 
   const vm = vimeoId(u);
   if (vm) {
@@ -109,13 +120,15 @@ export function resolvePodcastEmbed(raw: string): PodcastEmbed {
 }
 
 /** Builds an iframe src for a video embed from the parsed ID only (never the raw URL). */
-export function videoEmbedSrc(embed: VideoEmbed, start?: number): string | null {
+export function videoEmbedSrc(embed: VideoEmbed, start?: number, autoplay = false): string | null {
   const s = start && start > 0 ? Math.floor(start) : 0;
   switch (embed.kind) {
     case 'youtube':
-      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embed.videoId)}?${s ? `start=${s}&` : ''}rel=0`;
+      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embed.videoId)}?${s ? `start=${s}&` : ''}rel=0${autoplay ? '&autoplay=1' : ''}`;
+    case 'youtube-playlist':
+      return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(embed.playlistId)}&rel=0${autoplay ? '&autoplay=1' : ''}`;
     case 'vimeo':
-      return `https://player.vimeo.com/video/${encodeURIComponent(embed.videoId)}?dnt=1${s ? `#t=${s}s` : ''}`;
+      return `https://player.vimeo.com/video/${encodeURIComponent(embed.videoId)}?dnt=1${autoplay ? '&autoplay=1' : ''}${s ? `#t=${s}s` : ''}`;
     default:
       return null;
   }

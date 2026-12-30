@@ -1,40 +1,72 @@
 @if (!store.started()) {
   <main class="gate">
     <div class="gate-card">
-      <h1>agentFrame</h1>
+      <mat-icon class="hero" svgIcon="home" />
+      <h1 class="wordmark">agentFrame</h1>
       <p class="status status-{{ store.connection() }}">● {{ statusLabel() }} <small>{{ store.wsUrl }}</small></p>
       @if (store.position().total) {
         <p>{{ store.position().total }} frame(s) waiting</p>
       }
-      <button type="button" class="primary" (click)="start()">Start session</button>
+      <button type="button" matButton="filled" class="start" (click)="start()">
+        <mat-icon svgIcon="play_arrow" /> Start session
+      </button>
       <p class="hint">Starting unlocks sound so text frames can be read aloud.</p>
     </div>
   </main>
 } @else {
   <div class="shell">
     <header class="topbar">
-      <strong>agentFrame</strong>
+      <h1 class="wordmark">agentFrame</h1>
       <span class="status status-{{ store.connection() }}" [title]="store.wsUrl">● {{ statusLabel() }}</span>
       <span class="spacer"></span>
-      <button type="button" (click)="importOpen.set(true)">Import</button>
+      <button type="button" matButton class="wide" (click)="openImport()"><mat-icon svgIcon="upload" /> Import</button>
       @if (store.speechSupported) {
-        <button type="button" (click)="store.toggleMute()" [attr.aria-pressed]="store.muted()"
-          [title]="store.muted() ? 'Unmute' : 'Mute'">{{ store.muted() ? '🔇' : '🔊' }}</button>
+        <button type="button" matIconButton class="wide" (click)="store.toggleMute()" aria-label="Mute"
+          [attr.aria-pressed]="store.muted()" [title]="store.muted() ? 'Unmute' : 'Mute'">
+          <mat-icon [svgIcon]="store.muted() ? 'volume_off' : 'volume_up'" />
+        </button>
       }
-      <button type="button" (click)="diagnosticsOpen.set(!diagnosticsOpen())"
-        [class.warn]="store.rejected().length">⚠ {{ store.rejected().length }}</button>
+      <button type="button" matButton class="wide" (click)="toggleDiagnostics()" [attr.aria-expanded]="diagnosticsOpen()"
+        title="Diagnostics">
+        <mat-icon svgIcon="warning" [class.warn]="store.rejected().length" />
+        <span class="sr-only">Diagnostics, rejected messages: </span>{{ store.rejected().length }}
+      </button>
+
+      <button type="button" matIconButton class="narrow" [matMenuTriggerFor]="menu" aria-label="More actions">
+        <mat-icon svgIcon="more_vert" [class.warn]="store.rejected().length" />
+      </button>
+      <mat-menu #menu="matMenu">
+        <button type="button" mat-menu-item (click)="openImport()"><mat-icon svgIcon="upload" /> Import</button>
+        @if (store.speechSupported) {
+          <button type="button" mat-menu-item (click)="store.toggleMute()">
+            <mat-icon [svgIcon]="store.muted() ? 'volume_off' : 'volume_up'" /> {{ store.muted() ? 'Unmute' : 'Mute' }}
+          </button>
+        }
+        <button type="button" mat-menu-item (click)="toggleDiagnostics()">
+          <mat-icon svgIcon="warning" /> {{ diagnosticsLabel() }}
+        </button>
+      </mat-menu>
     </header>
 
     <main class="viewer">
-      @if (store.current(); as frame) {
+      <!-- One-item list: each frame gets fresh elements, so it animates in and media state resets. -->
+      @for (frame of currentFrames(); track frame.block.id) {
+        <article class="frame" [animate.enter]="direction() === 'back' ? 'frame-back' : 'frame-forward'">
         <div class="frame-header">
           <h2>{{ frame.block.title }}</h2>
           <span class="meta">{{ frame.block.createdAt | date: 'mediumTime' }} · {{ frame.block.type }}</span>
           @if (frame.block.type === 'markdown' && store.speechSupported) {
             @if (store.speaking()) {
-              <button type="button" (click)="store.stopSpeech()" title="Stop reading aloud (Esc)">■ Stop</button>
+              <span class="speech">
+                <mat-icon class="speaking" svgIcon="graphic_eq" aria-label="Reading aloud" aria-hidden="false" role="img" />
+                <button type="button" matButton="tonal" (click)="store.stopSpeech()" title="Stop reading aloud (Esc)">
+                  <mat-icon svgIcon="stop" /> Stop
+                </button>
+              </span>
             } @else {
-              <button type="button" (click)="store.replay()" title="Read aloud again">↻ Replay</button>
+              <button type="button" matButton (click)="store.replay()" title="Read aloud again">
+                <mat-icon svgIcon="replay" /> Replay
+              </button>
             }
           }
         </div>
@@ -42,12 +74,13 @@
           @switch (frame.block.type) {
             @case ('markdown') { <af-markdown-view [block]="$any(frame.block)" /> }
             @case ('image') { <af-image-view [block]="$any(frame.block)" /> }
-            @case ('video') { <af-video-view [block]="$any(frame.block)" /> }
+            @case ('video') { <af-video-view [block]="$any(frame.block)" [held]="store.mediaHeld()" /> }
             @case ('audio') { <af-audio-view [block]="$any(frame.block)" /> }
             @case ('podcast') { <af-podcast-view [block]="$any(frame.block)" /> }
           }
         </section>
-      } @else {
+        </article>
+      } @empty {
         <div class="empty">
           <p>Waiting for the agent…</p>
           <p><small>Listening on {{ store.wsUrl }}. Ask CasaBot to show something, POST to <code>/frames</code>, or use Import.</small></p>
@@ -56,40 +89,31 @@
     </main>
 
     <footer class="navbar">
-      <button type="button" (click)="store.prev()" [disabled]="!store.canPrev()">◀ Prev</button>
+      <button type="button" matButton="tonal" class="step" (click)="store.prev()" [disabled]="!store.canPrev()">
+        <mat-icon svgIcon="chevron_left" /> Prev
+      </button>
       <span class="position">
-        @if (store.position().total) { frame {{ store.position().index + 1 }} of {{ store.position().total }} }
+        @if (store.position().total) { Frame {{ store.position().index + 1 }} of {{ store.position().total }} }
       </span>
-      <button type="button" (click)="store.next()" [disabled]="!store.canNext()">Next ▶</button>
-      <span aria-live="polite">
+      <button type="button" matButton="tonal" class="step" (click)="store.next()" [disabled]="!store.canNext()">
+        Next <mat-icon iconPositionEnd svgIcon="chevron_right" />
+      </button>
+      <span class="jump-slot" aria-live="polite">
         @if (store.unseenCount()) {
-          <button type="button" class="badge" (click)="store.jumpToLatest()">{{ store.unseenCount() }} new ⤓</button>
+          <button type="button" matButton="filled" class="jump" (click)="store.jumpToLatest()">
+            <mat-icon svgIcon="arrow_downward" /> {{ store.unseenCount() }} new
+          </button>
         }
       </span>
     </footer>
 
-    @if (importOpen()) {
-      <div class="dialog-backdrop" (click)="importOpen.set(false)">
-        <div class="dialog" role="dialog" aria-label="Import JSON" (click)="$event.stopPropagation()">
-          <h3>Import JSON</h3>
-          <p><small>One block or an array of blocks.</small></p>
-          <textarea rows="10" [value]="importText()" (input)="importText.set($any($event.target).value)"
-            placeholder='{ "type": "markdown", "text": "Hello" }'></textarea>
-          <input type="file" accept=".json,application/json" (change)="onFile($event)" />
-          @if (importMessage()) { <p class="import-msg">{{ importMessage() }}</p> }
-          <div class="dialog-actions">
-            <button type="button" (click)="importOpen.set(false)">Cancel</button>
-            <button type="button" class="primary" (click)="doImport()" [disabled]="!importText().trim()">Import</button>
-          </div>
-        </div>
-      </div>
-    }
-
     @if (diagnosticsOpen()) {
-      <aside class="drawer">
+      <aside class="drawer" aria-label="Diagnostics">
         <div class="drawer-head">
           <h3>Diagnostics</h3>
-          <button type="button" (click)="diagnosticsOpen.set(false)">✕</button>
+          <button type="button" matIconButton aria-label="Close diagnostics" (click)="diagnosticsOpen.set(false)">
+            <mat-icon svgIcon="close" />
+          </button>
         </div>
         <h4>Connection <small>{{ store.wsUrl }}</small></h4>
         <ul class="log">
@@ -98,7 +122,7 @@
           }
         </ul>
         <h4>Rejected messages ({{ store.rejected().length }})
-          @if (store.rejected().length) { <button type="button" (click)="store.clearRejected()">Clear</button> }
+          @if (store.rejected().length) { <button type="button" matButton (click)="store.clearRejected()">Clear</button> }
         </h4>
         @for (r of store.rejected(); track $index) {
           <div class="rejected">
@@ -111,3 +135,18 @@
     }
   </div>
 }
+
+<ng-template #importDialog>
+  <h2 mat-dialog-title>Import JSON</h2>
+  <mat-dialog-content class="import">
+    <small>One block or an array of blocks.</small>
+    <textarea rows="10" aria-label="JSON to import" [value]="importText()" (input)="importText.set($any($event.target).value)"
+      placeholder='{ "type": "markdown", "text": "Hello" }'></textarea>
+    <input type="file" aria-label="Choose a JSON file" accept=".json,application/json" (change)="onFile($event)" />
+    @if (importMessage()) { <p class="import-msg" role="alert">{{ importMessage() }}</p> }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button type="button" matButton mat-dialog-close>Cancel</button>
+    <button type="button" matButton="filled" (click)="doImport()" [disabled]="!importText().trim()">Import</button>
+  </mat-dialog-actions>
+</ng-template>

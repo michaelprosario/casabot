@@ -41,3 +41,43 @@ Then
 ===
 
 In the agent frame, we need a way to stop text to speech play back if it's playing
+
+===
+
+12/29
+
+as a user, I should enjoy a ux that has gold tones and google material design
+ - the design should work well on mobile first
+ - the design should adapt well on desktop designs
+ - need fun and tasteful animations and mouse overs
+ - the design should favor dark mode and white font 
+
+Draft docs/UxTechPlan.md
+
+===
+As a user of casaBot on the front end, the prompt entry text box should always remain viewable to me at the bottom of the screen.
+
+===
+
+As a user of casaBot, I should be able to play the latest episode of a podcast on youtube
+- agent frame should do the following   
+    - system should tell the user "Playing your requested item"
+    - start the youtube video automatically
+    - For instance, if I ask casabot to play the latest episode of "wait wait don't tell me", it should help me find the podcast on youtube and play the latest one    
+
+As a user of casaBot, I should be able to play music of an artist on youtube
+- agent frame should do the following   
+    - system should tell the user "Playing your requested item"
+    - start the youtube video automatically
+    - For instance, if I ask casabot to play the music by Sting it should play a music play list related to the artist    
+
+====
+
+Think about this request.
+
+As a user of the frontEnd, the prompt box should have a mic icon to enable me to speak my prompt
+- the system should bring up a ui enabling me to share a small prompt by speaking item
+- system will use speech to text to capture text
+- favor using simple solutions here 
+
+Document tech plan in docs/promptByTalkingTechSpec.md
